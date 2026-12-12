@@ -237,7 +237,8 @@ if (TABS.includes('api')) {
 
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})?.click()`;
 const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find((n) => n.textContent.includes(${JSON.stringify(text)}))?.click()`;
-const TAB = { chat: 0, code: 1, todo: 2, docker: 3, db: 4, records: 5, git: 6, commands: 7, rules: 8, extensions: 9, interview: 10, settings: 11 };
+// 장면의 탭 id → 왼쪽 막대 단추 이름. 번호로 누르면 탭이 늘 때마다(AWS 추가) 한 칸씩 밀려 엉뚱한 탭을 쟀다
+const TAB = { chat: "Chat", code: "Repo", todo: "Todo", docker: "Docker", db: "DB", aws: "AWS", records: "Records", git: "Git", commands: "Slash", rules: "Rules", extensions: "Extensions", interview: "Interview", settings: "Settings" };
 // [이름, 탭, 그 탭에서 먼저 할 클릭들(CSS 선택자 또는 완성된 JS)]
 // 레포 이름으로 git 탭의 레포를 고른다(기억된 레포가 장면마다 달라지지 않게 장면마다 먼저 고른다)
 const pickRepo = (name) => `(async () => { const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let s = null; for (let i = 0; i < 80 && !(s = document.querySelector('.gselect')); i++) await sleep(100); if (!s) throw new Error('git 탭의 .gselect(레포 고르기)가 8초 안에 나타나지 않았어요'); const o = [...s.options].find((o) => o.text.startsWith(${JSON.stringify(name)})); s.value = o.value; s.dispatchEvent(new Event('change')); await sleep(300); for (let i = 0; i < 80 && !document.querySelector('.gcommit'); i++) await sleep(100); await sleep(400); })() /* querySelector */`;
@@ -546,7 +547,7 @@ async function run(win) {
         await resize(width);
         await ev("document.querySelectorAll('.veil, .menu').forEach((n) => n.remove())"); // 앞 장면의 확인 창·메뉴가 남지 않게
         process.env.FAKE_DOCKER_MODE = 'ok';
-        await ev(`document.querySelectorAll('#tabs button')[${TAB[tab]}].click()`);
+        await ev(`[...document.querySelectorAll('#tabs button')].find((b) => b.textContent.trim() === ${JSON.stringify(TAB[tab])})?.click()`);
         await sleep(1200);
         // 기록 탭은 "All conversations" 로 열린다. 기록 장면은 rauha 작업 기록 칸으로 넘긴다
         if (tab === 'records') {
