@@ -140,18 +140,32 @@ export function buildExtensions(deps: ExtensionsDeps) {
   function card(o: { key: string; name: string; sub?: string; kind: string; desc: string; status?: { text: string; tone: 'ok' | 'warn' | 'bad' | 'off' }; actions: HTMLElement[]; extra?: HTMLElement[] }): HTMLElement {
     const c = el('div', `ext-card${busy.has(o.key) ? ' busy' : ''}`);
     const top = el('div', 'ext-card-top');
+    // 이름 한 줄, 그 아래 분류 칩 + 주소·범위 한 줄(세 줄로 쌓으면 카드 머리가 카드의 절반을 먹었고, 칩을 이름 옆에 두면 긴 이름이 잘렸다)
     const title = el('div', 'ext-card-title');
-    title.append(el('b', undefined, o.name), el('span', 'ext-kind', o.kind));
-    if (o.sub !== undefined) title.append(el('span', 'dim ext-sub', o.sub));
+    const name = el('b', 'ext-name', o.name);
+    name.title = o.name;
+    const meta = el('div', 'ext-meta');
+    meta.append(el('span', 'ext-kind', o.kind));
+    if (o.sub !== undefined) {
+      const sub = el('span', 'dim ext-sub', o.sub);
+      sub.title = o.sub;
+      meta.append(sub);
+    }
+    title.append(name, meta);
     top.append(avatar(o.name), title);
     if (o.status !== undefined) top.append(el('span', `ext-pill ${o.status.tone}`, o.status.text));
-    c.append(top, el('div', 'ext-desc', o.desc));
+    // 설명은 세 줄까지만 보이고 전체는 마우스를 올리면 보인다(긴 설명 카드 하나가 줄 전체 높이를 늘렸다)
+    const desc = el('div', 'ext-desc', o.desc);
+    desc.title = o.desc;
+    c.append(top, desc);
     const r = done.get(o.key);
     if (r !== undefined) c.append(el('div', `ext-result ${r.ok ? 'ok' : 'bad'}`, `${r.ok ? '✓' : '✕'} ${r.text}`));
     if (o.extra !== undefined) c.append(...o.extra);
     const bar = el('div', 'ext-actions');
     bar.append(...o.actions);
+    // 카드 안 단추는 공통 작은 단추(.btn.sm)로: 카드 하나에 큰 단추가 여럿이면 카드가 무거워 보였다
     c.append(bar);
+    for (const b of c.querySelectorAll('.btn')) b.classList.add('sm');
     return c;
   }
 
@@ -171,7 +185,7 @@ export function buildExtensions(deps: ExtensionsDeps) {
   }
 
   function paintConnectors(): HTMLElement[] {
-    if (connectors === null) return [el('div', 'hint pad', 'Reading connectors…')];
+    if (connectors === null) return [el('div', 'ext-loading', 'Reading connectors…')];
     const v = connectors;
     const added = new Map(v.connectors.map((c) => [c.id, c]));
     const cards = v.presets.map((p) => {
@@ -187,12 +201,11 @@ export function buildExtensions(deps: ExtensionsDeps) {
   }
 
   function paintMcp(): HTMLElement[] {
-    if (connectors === null) return [el('div', 'hint pad', 'Reading MCP servers…')];
+    if (connectors === null) return [el('div', 'ext-loading', 'Reading MCP servers…')];
     const presetIds = new Set(connectors.presets.map((p) => p.id));
     const custom = connectors.connectors.filter((c) => !presetIds.has(c.id));
     const grid = el('div', 'ext-grid');
     grid.append(...custom.map((c) => card({ key: `m:${c.id}`, name: c.label, kind: kindOf(`${c.label} ${c.url}`), sub: c.url, desc: c.note ?? 'Remote MCP server. Teammates can call its tools in chat; every write asks you first.', status: connectorStatus(c), actions: connectorActions(c) })));
-    if (custom.length === 0) grid.append(el('div', 'hint pad', 'No custom MCP servers yet. Add one below.'));
     const form = el('div', 'ext-form');
     const name = el('input');
     name.placeholder = 'Name (e.g. Linear)';
@@ -205,15 +218,20 @@ export function buildExtensions(deps: ExtensionsDeps) {
     url.addEventListener('keydown', (e) => {
       if (isEnterKey(e)) add();
     });
-    form.append(el('b', undefined, 'Add an MCP server'), el('span', 'hint', 'Remote MCP over https with OAuth sign-in. Tokens stay with Claude Code in this account’s folder; rauha never sees them.'), name, url, btn('Add server', 'btn primary', 'add-mcp', add));
-    return [grid, form];
+    name.className = 'ext-name-input';
+    url.className = 'grow';
+    const row = el('div', 'ext-form-row');
+    row.append(name, url, btn('Add server', 'btn primary', 'add-mcp', add));
+    form.append(el('b', undefined, 'Add an MCP server'), el('span', 'hint', 'Remote MCP over https with OAuth sign-in. Tokens stay with Claude Code in this account’s folder; rauha never sees them.'), row);
+    // 빈 목록이면 안내 줄 대신 추가 칸만 둔다(안내 문구가 혼자 들여쓰여 떠 있었다)
+    return custom.length === 0 ? [form] : [grid, form];
   }
 
   function paintPlugins(): HTMLElement[] {
-    if (plugins === null) return [el('div', 'hint pad', 'Reading plugins from Claude Code…')];
+    if (plugins === null) return [el('div', 'ext-loading', 'Reading plugins from Claude Code…')];
     const v = plugins;
     const out: HTMLElement[] = [];
-    if (v.problem !== null) out.push(el('div', 'err pad', v.problem));
+    if (v.problem !== null) out.push(el('div', 'ext-problem', v.problem));
     // 추천
     out.push(el('div', 'ext-h', 'Recommended'));
     const rec = el('div', 'ext-grid');
@@ -237,7 +255,7 @@ export function buildExtensions(deps: ExtensionsDeps) {
     // 설치된 것
     out.push(el('div', 'ext-h', `Installed (${v.installed.length})`));
     const inst = el('div', 'ext-grid');
-    if (v.installed.length === 0) inst.append(el('div', 'hint pad', 'No plugins installed yet. Install one above or find one below.'));
+    if (v.installed.length === 0) inst.append(el('div', 'ext-empty', 'No plugins installed yet. Install one above or find one below.'));
     inst.append(
       ...v.installed.map((p) => {
         const key = `pl:${p.id}`;
@@ -269,7 +287,7 @@ export function buildExtensions(deps: ExtensionsDeps) {
       const list = v.available.filter((a) => q === '' || a.id.toLowerCase().includes(q) || a.description.toLowerCase().includes(q)).slice(0, 60);
       grid.replaceChildren(
         ...(list.length === 0
-          ? [el('div', 'hint pad', 'No plugins match.')]
+          ? [el('div', 'ext-empty', 'No plugins match.')]
           : list.map((a) => {
               const key = `pa:${a.id}`;
               return card({ key, name: a.name, kind: kindOf(`${a.name} ${a.description}`), sub: a.marketplace, desc: a.description || 'No description.', actions: [btn('Install', 'btn primary', key, () => act(key, 'Installing', `Installed ${a.name}. Teammates load it from the next request.`, () => deps.plugins.install({ id: a.id }), takePlugins))] });
@@ -284,15 +302,15 @@ export function buildExtensions(deps: ExtensionsDeps) {
   let browseQuery = '';
 
   function paintSkills(): HTMLElement[] {
-    if (plugins === null) return [el('div', 'hint pad', 'Reading skills…')];
+    if (plugins === null) return [el('div', 'ext-loading', 'Reading skills…')];
     const grid = el('div', 'ext-grid');
-    if (plugins.skills.length === 0) grid.append(el('div', 'hint pad', 'No skills of your own yet. Skills come with plugins, or from folders in this account’s Claude Code skills folder.'));
+    if (plugins.skills.length === 0) grid.append(el('div', 'ext-empty', 'No skills of your own yet. Skills come with plugins, or from folders in this account’s Claude Code skills folder.'));
     grid.append(...plugins.skills.map((s) => card({ key: `s:${s.name}`, name: s.name, kind: kindOf(`${s.name} ${s.description}`), desc: s.description || 'No description.', status: { text: 'Ready', tone: 'ok' }, actions: [btn('Move to trash', 'btn', `s:${s.name}`, () => act(`s:${s.name}`, 'Removing', `Moved ${s.name} to the trash.`, () => deps.plugins.removeSkill(s.name), takePlugins))] })));
     return [grid];
   }
 
   function paintMarketplaces(): HTMLElement[] {
-    if (plugins === null) return [el('div', 'hint pad', 'Reading marketplaces…')];
+    if (plugins === null) return [el('div', 'ext-loading', 'Reading marketplaces…')];
     const grid = el('div', 'ext-grid');
     grid.append(card({ key: 'mk:official', name: 'Anthropic plugin directory', kind: 'Built in', desc: 'Anthropic’s official directory. Always available.', status: { text: 'Built in', tone: 'ok' }, actions: [] }));
     grid.append(...plugins.marketplaces.map((m) => card({ key: `mk:${m.name}`, name: m.name, kind: 'Marketplace', sub: m.source, desc: `Plugins from ${m.source || m.name}.`, actions: [btn('Remove', 'btn', `mk:${m.name}`, () => act(`mk:${m.name}`, 'Removing', `Removed ${m.name}.`, () => deps.plugins.removeMarketplace(m.name), takePlugins))] })));
@@ -306,7 +324,10 @@ export function buildExtensions(deps: ExtensionsDeps) {
     src.addEventListener('keydown', (e) => {
       if (isEnterKey(e)) add();
     });
-    form.append(el('b', undefined, 'Add a marketplace'), src, btn('Add', 'btn primary', 'add-mk', add));
+    src.className = 'grow';
+    const row = el('div', 'ext-form-row');
+    row.append(src, btn('Add', 'btn primary', 'add-mk', add));
+    form.append(el('b', undefined, 'Add a marketplace'), row);
     return [grid, form];
   }
 

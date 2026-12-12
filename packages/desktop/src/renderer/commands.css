@@ -171,46 +171,71 @@
 .m.other-ai .ai-meta { margin-top: 2px; font-size: var(--fs-xs); }
 
 /* 확장 탭: 왼쪽 분류 · 오른쪽 카드(아이콘·분류 칩·상태·버튼) */
-.ext { flex: 1; display: flex; flex-direction: column; gap: var(--s2); padding: var(--page-pad); min-width: 0; min-height: 0; }
-.ext-body { flex: 1; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: var(--s5); min-height: 0; }
-.app[data-tier=xs] .ext-body, .app[data-tier=s] .ext-body { grid-template-columns: 1fr; }
-.ext-nav { display: flex; flex-direction: column; gap: 2px; }
-.app[data-tier=xs] .ext-nav, .app[data-tier=s] .ext-nav { flex-direction: row; flex-wrap: wrap; }
-.ext-nav-item { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); font-size: var(--fs-lg); border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+/* 확장 탭: 왼쪽 분류 · 오른쪽 카드. 간격은 촘촘하게(카드 12px 안쪽 여백, 8px 모서리), 전환은 짧게(120~160ms) */
+.ext { position: relative; flex: 1; display: flex; flex-direction: column; gap: var(--s3); padding: var(--page-pad); min-width: 0; min-height: 0; }
+.ext-body { flex: 1; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s4); min-height: 0; }
+.app[data-tier=xs] .ext-body, .app[data-tier=s] .ext-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: var(--s3); }
+.ext-nav { display: flex; flex-direction: column; gap: 1px; }
+.app[data-tier=xs] .ext-nav, .app[data-tier=s] .ext-nav { flex-direction: row; flex-wrap: wrap; gap: var(--s1); }
+.ext-nav-item { display: flex; align-items: center; gap: var(--s2); height: var(--h-md); padding: 0 var(--s2); border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; transition: background-color .12s ease, color .12s ease; }
 .ext-nav-item:hover { background: var(--row-hover); }
 .ext-nav-item.on { background: var(--sel); color: var(--bright); }
-.ext-nav-icon { width: 18px; height: 18px; flex: none; display: inline-flex; }
-.ext-nav-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.ext-main { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: var(--s2); padding-right: var(--s1); }
-.ext-title { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
-.ext-title .hint { flex: 1; }
+.ext-nav-item .dim { min-width: 18px; text-align: right; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.ext-nav-icon { width: 16px; height: 16px; flex: none; display: inline-flex; }
+.ext-nav-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ext-main { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: var(--s3); padding-right: var(--s1); }
+.ext-title { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; min-height: var(--h-md); }
+.ext-title > b { color: var(--bright); font-size: var(--fs-md); font-weight: 600; }
+.ext-title .hint { flex: 1 1 200px; min-width: 0; }
 .ext-h { margin-top: var(--s2); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-.ext-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s3); }
-.ext-card { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4); border: 1px solid var(--border2); border-radius: 10px; background: color-mix(in srgb, var(--text) 3%, transparent); min-width: 0; }
+.ext-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--s2); }
+.ext-card { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--text) 3%, transparent); min-width: 0; transition: border-color .12s ease, background-color .12s ease; }
+.ext-card:hover { border-color: var(--border2); background: color-mix(in srgb, var(--text) 5%, transparent); }
 .ext-card.busy { border-color: var(--accent); }
-.ext-card-top { display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; }
-.ext-avatar { flex: none; width: 36px; height: 36px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; color: var(--bright); font-weight: 700; text-shadow: 0 1px 1px rgba(0,0,0,.35); font-size: var(--fs-md); }
-.ext-card-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ext-card-title b { color: var(--bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ext-kind { align-self: flex-start; font-size: var(--fs-xs); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 999px; padding: 0 8px; }
+.ext-card-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.ext-avatar { flex: none; width: 28px; height: 28px; border-radius: var(--r-md); display: inline-flex; align-items: center; justify-content: center; color: var(--bright); font-weight: 700; text-shadow: 0 1px 1px rgba(0,0,0,.35); font-size: var(--fs-sm); }
+.ext-card-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ext-name { min-width: 0; color: var(--bright); font-size: var(--fs-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-meta { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.ext-kind { flex: none; font-size: var(--fs-xs); line-height: 18px; color: var(--accentfg, var(--accent)); background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: var(--r-sm); padding: 0 6px; white-space: nowrap; }
 .ext-sub { font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ext-pill { flex: none; font-size: var(--fs-xs); font-weight: 600; border-radius: 999px; padding: 1px 8px; }
+.ext-pill { flex: none; align-self: flex-start; font-size: var(--fs-xs); line-height: 18px; font-weight: 600; border-radius: var(--r-pill); padding: 0 8px; white-space: nowrap; }
 .ext-pill.ok { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
 .ext-pill.warn { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 14%, transparent); }
 .ext-pill.bad { color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
 .ext-pill.off { color: var(--muted); background: color-mix(in srgb, var(--muted) 12%, transparent); }
-.ext-desc { font-size: var(--fs-md); color: var(--text); line-height: 1.55; }
-.ext-card-title b { font-size: var(--fs-lg); }
-.ext-result { font-size: var(--fs-sm); border-radius: 6px; padding: 4px var(--s2); }
+.ext-desc { font-size: var(--fs-sm); color: var(--text); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+/* 예시 칩 줄: 카드 안에서는 공용 .pad 여백을 빼서 설명과 같은 왼쪽 선에 맞추고, 칩이 카드보다 길면 말줄임 */
+/* "Try:" 칸 | 칩 칸(한 줄에 하나). 줄바꿈 칩 줄은 긴 칩이 오면 "Try:"만 홀로 한 줄을 먹었다 */
+.ext-card .ex-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s1) var(--s2); padding: 0; font-size: var(--fs-xs); }
+.ext-card .ex-row { align-items: start; }
+.ext-card .ex-row > .dim { grid-column: 1; grid-row: 1; line-height: var(--h-sm); }
+.ext-card .ex-row > .btn { grid-column: 2; justify-self: start; max-width: 100%; min-width: 0; overflow: hidden; }
+.ext-card .ex-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-result { font-size: var(--fs-xs); border-radius: var(--r-md); padding: 4px var(--s2); overflow-wrap: anywhere; }
 .ext-result.ok { color: var(--green); background: color-mix(in srgb, var(--green) 10%, transparent); }
 .ext-result.bad { color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); }
 .ext-actions { display: flex; gap: var(--s1); justify-content: flex-end; margin-top: auto; flex-wrap: wrap; }
-.ext-form { display: flex; flex-direction: column; gap: var(--s1); max-width: 520px; padding: var(--s3); border: 1px dashed var(--border2); border-radius: 10px; }
-.ext-form .btn { align-self: flex-start; }
+.ext-form { display: flex; flex-direction: column; gap: var(--s1); max-width: 720px; padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r-lg); background: color-mix(in srgb, var(--text) 2%, transparent); }
+.ext-form > b { color: var(--bright); font-size: var(--fs-sm); font-weight: 600; }
+.ext-form-row { display: flex; align-items: center; gap: var(--s1); margin-top: var(--s1); min-width: 0; }
+.ext-form-row input { min-width: 0; height: var(--h-md); }
+.ext-form-row .ext-name-input { flex: 0 1 180px; }
+.ext-form-row .grow { flex: 1 1 auto; }
+.app[data-tier=xs] .ext-form-row { flex-wrap: wrap; }
+.app[data-tier=xs] .ext-form-row .ext-name-input, .app[data-tier=xs] .ext-form-row .grow { flex: 1 1 100%; }
+.ext-empty { grid-column: 1 / -1; padding: var(--s4); border: 1px dashed var(--border2); border-radius: var(--r-lg); color: var(--muted); font-size: var(--fs-sm); text-align: center; }
+.ext-loading { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) 0; color: var(--muted); font-size: var(--fs-sm); }
+.ext-loading::before { content: ''; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--border2); border-top-color: var(--accent); animation: ext-spin .8s linear infinite; }
+.ext-problem { padding: var(--s2) var(--s3); border: 1px solid var(--danger-border); border-radius: var(--r-md); background: var(--danger-bg); color: var(--red); font-size: var(--fs-sm); }
 .ext-search { max-width: 420px; }
-.ext-toast { padding: var(--s2) var(--s3); border-radius: 8px; font-size: var(--fs-sm); }
-.ext-toast.ok { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
-.ext-toast.bad { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+/* 알림은 흐름 밖(오른쪽 아래)에 띄운다. 흐름 안에 있으면 뜰 때마다 아래 화면 전체가 밀려 내려갔다 */
+.ext-toast { position: absolute; right: var(--page-pad); bottom: var(--page-pad); z-index: 5; max-width: min(420px, calc(100% - 2 * var(--page-pad))); padding: var(--s2) var(--s3); border-radius: var(--r-lg); font-size: var(--fs-sm); background: var(--card); border: 1px solid var(--border2); box-shadow: 0 6px 20px rgba(0,0,0,.35); animation: ext-toast-in .16s ease-out; overflow-wrap: anywhere; }
+.ext-toast.ok { color: var(--green); }
+.ext-toast.bad { color: var(--red); border-color: var(--danger-border); }
+@keyframes ext-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ext-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ext-toast, .ext-loading::before { animation: none; } .ext-card, .ext-nav-item { transition: none; } }
 .dialog.hr-report ul { font-family: inherit; font-size: var(--fs-sm); color: var(--text); word-break: normal; }
 .hr-post { font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hr-posting { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--well); font-size: var(--fs-sm); }

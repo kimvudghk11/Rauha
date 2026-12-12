@@ -12,7 +12,9 @@ export function exampleRow(examples: readonly string[], toChat?: (text: string) 
       row.appendChild(el('span', undefined, `"${text}"`));
       return;
     }
-    const chip = el('button', 'btn', text);
+    // 글자는 안쪽 span 에 둔다: 좁은 카드에서 칩을 줄일 때 말줄임(…)이 이 span 에 걸린다(버튼 자체는 inline-flex 라 말줄임이 안 됐다)
+    const chip = el('button', 'btn');
+    chip.append(el('span', 'ex-text', text));
     chip.type = 'button';
     chip.title = 'Put this in the chat box';
     chip.addEventListener('click', () => toChat(text));
