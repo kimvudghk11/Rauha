@@ -17,6 +17,12 @@ describe('메인 채팅(지배인) 프롬프트', () => {
     expect(direct).toMatch(/as it is|verbatim|unchanged/i);
   });
 
+  it('"라우하에 저장"은 프로젝트 파일이 아니라 rauha 도구로 하게 하되, 도구 설명과 겹치는 설명은 되풀이하지 않는다', () => {
+    expect(direct).toMatch(/라우하에 저장/);
+    expect(direct).toMatch(/remember or keep_rule, not a file in the project/);
+    expect(direct).not.toContain('todo_list reads the todo tab');
+  });
+
   it('파일은 Write·Edit 로 만들고 고친다: 셸 heredoc 으로 여러 파일을 한 번에 쓰다 깨지면 코드 전부를 두 번 쓴다(2026-12-12 실측: 주문 기능에서 2만 자를 두 번)', () => {
     expect(direct).toContain('Create and change files with Write and Edit');
     expect(direct).toMatch(/heredoc/);
