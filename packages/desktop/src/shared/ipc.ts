@@ -153,6 +153,8 @@ export interface JobView {
   readonly knowledgeMissing: boolean;
   /** 팀원이 찾아본 도구 한 줄("Grep 3 · Read 5"). 쓰지 않았으면 null이라 화면에 안 보인다. */
   readonly toolsLine: string | null;
+  /** 팀원 보고를 그대로 답으로 썼으면 그 팀원(답 카드를 그 얼굴로). 팀장이 답했으면 없다. */
+  readonly answeredBy?: MemberRole;
   /** 이 일이 세션 한도를 얼마나 썼는지("Session: +2%"). 모르면 없다. */
   readonly sessionLine?: string;
   readonly notes: readonly NoteView[];
@@ -485,6 +487,7 @@ export function jobView(job: Job, link: ThreadLink | null = null): JobView {
     canGoDeeper: job.resultMeta.canGoDeeper,
     knowledgeMissing: job.resultMeta.knowledgeMissing,
     toolsLine: job.resultMeta.toolsLine ?? null,
+    ...(job.resultMeta.answeredBy !== undefined ? { answeredBy: job.resultMeta.answeredBy } : {}),
     notes: job.notes.map((n) => {
       const r = leadRole(n.role);
       const fromLead = byLead && n.role !== null && n.role !== 'direct';

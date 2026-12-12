@@ -2292,6 +2292,13 @@ describe('ChatSession — 원문 그대로(라우터는 길잡이)', () => {
     expect(turn.kind === 'answer' && turn.answer).toBe('확인했어요.');
   });
 
+  it('팀원 보고를 그대로 답으로 썼으면 답한 사람을 그 팀원으로 알리고, 지배인이 답했으면 알리지 않는다', async () => {
+    const byWriter = await direct(new FakeTeam({ direct: [() => ({ answer: '# 회고', by: 'writer' })] })).handle('이번 주 회고 글 써줘');
+    expect(byWriter).toMatchObject({ kind: 'answer', answer: '# 회고', answeredBy: 'writer' });
+    const byLead = await direct(new FakeTeam({ direct: [() => ({ answer: '고쳤어요.', by: null })] })).handle('버그 고쳐줘');
+    expect(byLead.kind === 'answer' && byLead.answeredBy).toBeUndefined();
+  });
+
   it('Claude 가 사용자가 꾸린 팀원(켠 것만, 그 설정 그대로)에게 넘길 수 있다', async () => {
     const team = new FakeTeam({ direct: [() => ({ answer: '네' })] });
     const roles = RoleSettingsDto.defaults().withOverrides({ writer: { enabled: false }, tester: { tier: 'fable' } });

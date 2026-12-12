@@ -732,7 +732,7 @@ export function buildChat(actions: ChatActions) {
     }
   }
 
-  /** 끝난 일의 결과는 메인(팀장)이 한 번 말해 준다. 태스크 안에서 이어 물은 것의 결과도 Main 에 올린다 */
+  /** 끝난 일의 결과는 메인(팀장)이 한 번 말해 준다. 팀원 보고를 그대로 답으로 썼으면 그 팀원이 말한다. 태스크 안에서 이어 물은 것의 결과도 Main 에 올린다 */
   function report(job: JobView): void {
     if (reported.has(job.id)) return lateSessionLine(job);
     if (job.status !== 'done' && job.status !== 'stopped') return;
@@ -740,7 +740,7 @@ export function buildChat(actions: ChatActions) {
     const m = el('div', 'm');
     const av = el('div', 'av');
     const face = el('canvas', 'sp');
-    paintOnce(face, 'intake', 2, job.status === 'done' ? 'done' : 'stuck');
+    paintOnce(face, job.answeredBy !== undefined && isRole(job.answeredBy) ? job.answeredBy : 'intake', 2, job.status === 'done' ? 'done' : 'stuck');
     av.appendChild(face);
     const body = el('div');
     const text = job.result ?? (job.status === 'done' ? '끝났어요.' : `멈췄어요: ${stopReasonText(job.stopReason)}`);
@@ -751,6 +751,8 @@ export function buildChat(actions: ChatActions) {
     if (job.knowledgeMissing) card.appendChild(el('div', 'kn', 'Repo info is not read yet. It is loading in the background, so later questions will be more accurate.'));
     // 팀원이 찾아본 도구(Grep·Read 횟수): 폴더를 제대로 훑었는지 보이게 작게 한 줄. 쓴 도구가 없으면 줄이 없다.
     if (job.toolsLine !== null) card.appendChild(el('div', 'kn', `Looked up: ${job.toolsLine}`));
+    // 팀원 보고를 그대로 답으로 썼으면 누가 썼는지(얼굴과 함께)
+    if (job.answeredBy !== undefined && isRole(job.answeredBy)) card.appendChild(el('div', 'kn', `Answered by: ${nameOf(job.answeredBy)}`));
     // 이 일이 세션 한도를 얼마나 썼는지(시작·끝 사용률 차이). 끝난 뒤 한도를 다시 읽어야 알아서 보통 조금 늦게 온다.
     const session = el('div', 'kn', job.sessionLine ?? '');
     session.hidden = job.sessionLine === undefined;

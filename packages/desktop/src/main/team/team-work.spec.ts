@@ -45,6 +45,15 @@ describe('teamWork', () => {
     expect(runner.board.find('j2')?.resultMeta.toolsLine).toBeUndefined();
   });
 
+  it('팀원 보고를 그대로 답으로 썼으면 답한 팀원을 결과 꼬리표에 싣는다(답 카드를 그 팀원 얼굴로)', async () => {
+    const { runner } = setup(async (_io, input) => ({ ...answer('답'), ...(input === 'A' ? { answeredBy: 'writer' as const } : {}) }));
+    runner.submit('A');
+    runner.submit('B');
+    await runner.idle();
+    expect(runner.board.find('j1')?.resultMeta.answeredBy).toBe('writer');
+    expect(runner.board.find('j2')?.resultMeta.answeredBy).toBeUndefined();
+  });
+
   it('팀원이 일을 시작했다고 알리면 그 줄과 역할이 작업에 남는다', async () => {
     const { runner } = setup(async (io) => {
       io.progress.step('테스트를 쓰는 중', 'tester');

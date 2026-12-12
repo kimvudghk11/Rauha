@@ -42,7 +42,7 @@ const quietUser: UserPort = {
 export function resultMetaOf(outcome: TurnOutcome): JobResultMeta {
   if (outcome.kind !== 'answer') return { canGoDeeper: false, knowledgeMissing: false };
   const canGoDeeper = outcome.canGoDeeper === true;
-  return { canGoDeeper, knowledgeMissing: outcome.canGoDeeper === false && outcome.basis === null, ...(outcome.toolsLine !== undefined ? { toolsLine: outcome.toolsLine } : {}) };
+  return { canGoDeeper, knowledgeMissing: outcome.canGoDeeper === false && outcome.basis === null, ...(outcome.toolsLine !== undefined ? { toolsLine: outcome.toolsLine } : {}), ...(outcome.answeredBy !== undefined ? { answeredBy: outcome.answeredBy } : {}) };
 }
 
 /**

@@ -120,6 +120,23 @@ describe('팀원을 메인 채팅 Claude 의 서브에이전트로', () => {
     expect(brief).toContain('no surveyor-then-implementer chain');
   });
 
+  it('팀원 보고가 그대로 답이면 지배인은 같은 글을 다시 쓰지 않고 보고 자리 표시만 쓴다', () => {
+    const brief = crewBrief(['writer', 'implementer']);
+    expect(brief).toContain('<report from="writer"/>');
+    // 실측(2026-12-12): 표시 없이 "글은 위 내용 그대로"라고만 답해 블로그 글이 화면에 안 보였다
+    expect(brief).toMatch(/never sees a member's report unless your reply includes it/i);
+    expect(brief).toMatch(/do not (copy|rewrite)/i);
+    expect(brief).not.toMatch(/show the user writer's full text/i);
+  });
+
+  it('팀원 보고는 사용자에게 그대로 보일 수 있어 사용자 언어로 쓰게 하고, 문서 팀원은 저장한 파일 내용을 보고에 다시 쓰지 않고 파일 표시만 쓴다', () => {
+    const agents = crewAgents([{ role: 'writer', setting }, { role: 'implementer', setting }], () => prompt);
+    expect(agents['implementer']!.prompt).toMatch(/shown to the user as it is/i);
+    expect(agents['implementer']!.prompt).toMatch(/user's language/i);
+    expect(agents['writer']!.prompt).toContain('<file path=');
+    expect(agents['writer']!.prompt).not.toMatch(/reply with the full post text either way/i);
+  });
+
   it('팀원이 테스트 실행 결과를 보고했으면 지배인이 같은 테스트를 다시 돌리지 않는다', () => {
     expect(crewBrief(['implementer'])).toContain('do not run them again');
   });

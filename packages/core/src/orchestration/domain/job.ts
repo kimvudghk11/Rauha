@@ -17,6 +17,8 @@ export interface JobResultMeta {
   readonly knowledgeMissing: boolean;
   /** 팀원이 찾아본 도구 한 줄("Grep 3 · Read 5"). 도구를 쓰지 않았으면 없다. */
   readonly toolsLine?: string;
+  /** 팀원 보고를 그대로 답으로 썼으면 그 팀원(답 카드 얼굴). 지배인이 답했으면 없다. */
+  readonly answeredBy?: MemberRole;
 }
 
 /** 작업이 들고 있는 기록 수 상한(오래된 것부터 버린다) */

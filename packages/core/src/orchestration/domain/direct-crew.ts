@@ -1,3 +1,4 @@
+import type { CrewReport } from './crew-answer.js';
 import type { MemberRole } from './member-role.js';
 
 /** 메인 채팅 Claude(지배인)가 Agent 도구로 넘길 수 있는 팀원 한 명 */
@@ -67,6 +68,8 @@ export class CrewWatch {
   /** Agent 도구 호출 id → 넘겨받은 팀원(팀원이 아니면 null). 돌아온 뒤에도 남겨 둔다(늦게 오는 그 팀원 도구 줄도 누구 일인지 알게) */
   private readonly handed = new Map<string, MemberRole | null>();
   private readonly returned = new Set<string>();
+  /** Agent 호출 id → 그 팀원이 Write 로 쓴 파일 */
+  private readonly writes = new Map<string, string[]>();
 
   private constructor() {}
 
@@ -77,7 +80,7 @@ export class CrewWatch {
   /** parent: 이 도구를 쓴 서브에이전트를 연 Agent 호출 id(지배인이 직접 썼으면 null) */
   toolUse(use: SeenToolUse, parent: string | null): CrewStep | null {
     const by: MemberRole = (parent !== null ? this.handed.get(parent) : null) ?? 'direct';
-    const who = by === 'direct' ? '' : `${MATE_WORK[by] ?? '팀원'} · `;
+    const who = by === 'direct' ? '' : `${CREW_WORK[by] ?? '팀원'} · `;
     if (AGENT_TOOLS.has(use.name)) {
       const mate = DirectCrew.roleOf(str(use.input['subagent_type']));
       this.handed.set(use.id, mate);
@@ -85,6 +88,7 @@ export class CrewWatch {
       // 팀 대화가 "지배인, 받았어요" 같은 넘김 말을 붙이므로 여기서는 맡은 일만 적는다
       return mate !== null ? { role: mate, text: what } : { role: by, text: oneLine(`도우미에게 맡겼어요: ${what}`) };
     }
+    if (use.name === 'Write' && parent !== null && typeof use.input['file_path'] === 'string') this.writes.set(parent, [...(this.writes.get(parent) ?? []), use.input['file_path']]);
     const text = describe(use);
     return text === null ? null : { role: null, text: oneLine(`${who}${text}`) };
   }
@@ -94,11 +98,23 @@ export class CrewWatch {
     if (!this.handed.has(toolUseId) || this.returned.has(toolUseId)) return null;
     const mate = this.handed.get(toolUseId) ?? null;
     this.returned.add(toolUseId);
-    return { role: 'direct', text: mate === null ? '도우미 결과 확인' : `${MATE_WORK[mate] ?? '팀원'} 결과 확인` };
+    return { role: 'direct', text: mate === null ? '도우미 결과 확인' : `${CREW_WORK[mate] ?? '팀원'} 결과 확인` };
+  }
+
+  /** 팀원에게 넘긴 Agent 호출의 결과 글 → 그 팀원 보고. 이름 없는 도우미·다른 도구 결과·빈 글이면 null */
+  reportOf(toolUseId: string, text: string): CrewReport | null {
+    const mate = this.handed.get(toolUseId) ?? null;
+    return mate === null || text.trim() === '' ? null : { role: mate, text };
+  }
+
+  /** 그 넘김에서 팀원이 Write 로 쓴 파일(쓴 순서) */
+  written(toolUseId: string): readonly string[] {
+    return this.writes.get(toolUseId) ?? [];
   }
 }
 
-const MATE_WORK: Partial<Record<MemberRole, string>> = {
+/** 팀원이 하는 일 한 단어(진행 줄·답의 팀원 이름에 쓴다) */
+export const CREW_WORK: Partial<Record<MemberRole, string>> = {
   surveyor: '조사',
   implementer: '구현',
   tester: '테스트',

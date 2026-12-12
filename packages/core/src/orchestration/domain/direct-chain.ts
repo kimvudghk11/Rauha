@@ -17,6 +17,10 @@ const MAX_AGE_MS = 3 * 3_600_000;
 /** 이을 대화 크기 상한: 넘으면 큰 대화를 통째로 다시 읽느라 비싸다 */
 const MAX_CONTEXT = 150_000;
 const MAX_COUNT = 40;
+/** 캐시가 남아 있는 시간. 실측(2026-12-12): 이은 세션을 400초 뒤에 다시 이어도 캐시를 읽었다(구독 세션은 1시간) */
+const CACHE_TTL_MS = 3_600_000;
+/** 캐시가 식은 뒤에도 이어 붙일 만한 대화 크기: 넘으면 대화 전체를 캐시에 다시 쓰는 값이 새로 여는 값보다 크다 */
+const COLD_CONTEXT = 30_000;
 
 /**
  * 메인 채팅은 Claude Code 처럼 한 대화로 이어 간다: 앞 세션을 이으면 앞에서 읽은 것이 남아 새 말만 보낸다.
@@ -29,6 +33,7 @@ export class DirectChain {
     if (chain === null || chain.tier !== at.tier) return false;
     if (at.now - chain.at > MAX_AGE_MS) return false;
     if ((chain.context ?? 0) > MAX_CONTEXT) return false;
+    if (at.now - chain.at > CACHE_TTL_MS && (chain.context ?? 0) > COLD_CONTEXT) return false;
     return chain.count < MAX_COUNT;
   }
 

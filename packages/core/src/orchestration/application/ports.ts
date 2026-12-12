@@ -85,6 +85,8 @@ export interface MemberResult {
   readonly opened?: readonly string[];
   /** 이 호출의 세션. 다음 호출의 continueFrom 으로 넘기면 같은 대화를 잇는다. 모으지 않는 구현은 없다. */
   readonly sessionId?: string;
+  /** 마지막 턴의 맥락 크기(입력 + 캐시 쓰기 + 캐시 읽기). 이어 붙일 때 다시 읽힐 대화 크기다. 모으지 않는 구현은 없다. */
+  readonly contextTokens?: number;
 }
 
 /**

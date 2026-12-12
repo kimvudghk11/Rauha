@@ -1,4 +1,7 @@
 import { appendFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { CrewAnswer, type CrewReport } from '../domain/crew-answer.js';
 import { query, startup, type HookCallback, type Options, type SDKMessage, type SDKResultMessage, type WarmQuery } from '@anthropic-ai/claude-agent-sdk';
 import type { SecretPolicy } from '../domain/secret-policy.js';
 import { MODEL_ID } from '../domain/team.js';
@@ -110,11 +113,67 @@ export function systemPromptFor(role: MemberRole, text: string): string | { type
  */
 const answersInText = (role: MemberRole): boolean => role === 'direct';
 
-/** 결과 메시지에서 이 역할의 출력을 꺼낸다. 글로 답하는 역할은 { answer } 로 감싸 DirectAnswerDto 가 그대로 읽게 한다. */
-function outputOf(role: MemberRole, done: { readonly result?: string; readonly structured_output?: unknown }): unknown {
+/**
+ * 결과 메시지에서 이 역할의 출력을 꺼낸다. 글로 답하는 역할(지배인)은 마지막 글에 팀원 보고를 넣어
+ * { answer, by } 로 감싼다(DirectAnswerDto 가 읽는다).
+ */
+function outputOf(role: MemberRole, done: { readonly result?: string; readonly structured_output?: unknown }, reports: readonly CrewReport[] = []): unknown {
   if (!answersInText(role)) return done.structured_output;
-  const text = done.result?.trim() ?? '';
-  return text === '' ? undefined : { answer: text };
+  return CrewAnswer.compose(done.result ?? '', reports) ?? undefined;
+}
+
+/** 팀원 보고 끝에 SDK 가 붙이는 이어 하기 안내·사용량 줄. 보고와 같은 블록 끝에 붙어 온다(2026-12-12 실측) */
+const AGENT_TRAILER = /(?:^|\n)agentId:[^\n]*(?:\n<usage>[\s\S]*?<\/usage>)?\s*$/;
+
+/** SDK 가 팀원 보고 앞에 두르는 머리말의 끝(그 뒤 보고는 줄마다 두 칸 들여쓰기돼 있다) */
+const HAND_BACK = /^\[Subagent hand-back\][\s\S]*?The report follows:\n/;
+
+/** 머리말을 떼고, 들여쓴 줄(보고)만 들여쓰기를 풀어 남긴다. 머리말이 없으면 그대로 */
+function unframe(text: string): string {
+  const head = HAND_BACK.exec(text);
+  if (head === null) return text;
+  const lines: string[] = [];
+  for (const line of text.slice(head[0].length).split('\n')) {
+    if (line.startsWith('  ')) lines.push(line.slice(2));
+    else if (line.trim() === '') lines.push('');
+    else break; // 들여쓰지 않은 줄은 보고가 아니라 SDK 의 닫는 틀
+  }
+  return lines.join('\n');
+}
+
+/** Agent 도구 결과 블록의 글(이어 하기 안내 블록과 SDK 머리말은 뺀다) */
+function toolResultText(content: unknown): string {
+  if (typeof content === 'string') return unframe(content).replace(AGENT_TRAILER, '').trim();
+  if (!Array.isArray(content)) return '';
+  return content
+    .filter((b): b is { type: 'text'; text: string } => typeof b === 'object' && b !== null && (b as { type?: unknown }).type === 'text' && typeof (b as { text?: unknown }).text === 'string')
+    .map((b) => unframe(b.text).replace(AGENT_TRAILER, '').trim())
+    .filter((t) => t !== '')
+    .join('\n\n')
+    .trim();
+}
+
+/** 팀원 보고의 파일 표시: <file path="docs/retro.md"/> */
+const FILE_MARK = /<file\s+path\s*=\s*["']([^"']+)["']\s*\/?>(?:\s*<\/file>)?/gi;
+const samePath = (a: string, b: string): boolean => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+
+/**
+ * 팀원 보고의 파일 표시를 그 팀원이 이번 넘김에서 Write 로 쓴 파일 내용으로 바꾼다(글을 파일과 보고에 두 번 생성하지 않게).
+ * 그 팀원이 쓰지 않은 파일은 읽지 않고 경로만 남긴다.
+ */
+export async function withWrittenFiles(text: string, written: readonly string[], cwd: string): Promise<string> {
+  const marks = [...text.matchAll(FILE_MARK)];
+  if (marks.length === 0) return text;
+  const own = written.map((p) => resolve(cwd, p));
+  const bodies = await Promise.all(
+    marks.map(async (m) => {
+      const path = resolve(cwd, m[1]!);
+      if (!own.some((w) => samePath(w, path))) return `\`${m[1]}\``;
+      return (await readFile(path, 'utf8').catch(() => null))?.trim() ?? `\`${m[1]}\``;
+    }),
+  );
+  let i = 0;
+  return text.replace(FILE_MARK, () => bodies[i++]!);
 }
 
 /** 팀 설정에서 사용자가 이 팀원에게 더한 지시를 시스템 프롬프트 끝에 붙인다(없으면 그대로). */
@@ -203,13 +262,20 @@ export class AgentSdkTeamMember implements TeamMemberPort {
     this.running.add(controller);
     let result: SDKResultMessage | null = null;
     let partial: string | null = null;
+    /** 마지막 턴의 맥락 크기 */
+    let context: number | undefined;
     let spent: MemberUsage | null = null;
     let messages = opened.messages;
-    const watch = call.onStep !== undefined ? CrewWatch.start() : null;
+    // 지배인은 팀원 보고를 답에 넣으려고 진행 줄을 안 보여 주는 호출에서도 넘김을 지켜본다
+    const watch = call.onStep !== undefined || answersInText(call.role) ? CrewWatch.start() : null;
+    /** 팀원에게 넘긴 일의 보고와 그 Agent 호출 id(쓴 파일을 찾을 때) */
+    const reports: { readonly id: string; readonly report: CrewReport }[] = [];
     const tell = (message: SDKMessage): void => {
-      if (watch === null || call.onStep === undefined) return;
+      if (watch === null) return;
       try {
-        for (const step of crewSteps(watch, message)) call.onStep(step);
+        const steps = crewSteps(watch, message);
+        for (const step of call.onStep !== undefined ? steps : []) call.onStep!(step);
+        reports.push(...crewReports(watch, message));
       } catch {
         // 진행 줄은 보여 주기만 한다. 못 보여도 일은 그대로
       }
@@ -222,7 +288,10 @@ export class AgentSdkTeamMember implements TeamMemberPort {
           for await (const message of messages) {
             tell(message);
             if (message.type === 'result') result = message;
-            else if (message.type === 'assistant' && message.parent_tool_use_id === null) partial = lastText(message.message.content) ?? partial;
+            else if (message.type === 'assistant' && message.parent_tool_use_id == null) {
+              partial = lastText(message.message.content) ?? partial;
+              context = contextOf(message.message.usage) ?? context;
+            }
           }
         } catch (error) {
           // SDK는 턴 한도 같은 오류 결과를 준 뒤에 예외도 던진다. 결과를 이미 받았으면 그 결과로 판단한다(버리면 이어 하기도 멈춘 이유도 잃는다).
@@ -232,7 +301,7 @@ export class AgentSdkTeamMember implements TeamMemberPort {
         const done: SDKResultMessage = result;
         const failure = done.subtype === 'success' ? null : `${done.subtype}: ${done.errors.join(' / ')}`;
         if (failure !== null && accountBlock(failure) !== null) break;
-        const next = MemberContinue.after({ endReason: done.terminal_reason ?? done.subtype, hasOutput: done.subtype === 'success' && outputOf(call.role, done) !== undefined, done: continued, answersInText: answersInText(call.role) });
+        const next = MemberContinue.after({ endReason: done.terminal_reason ?? done.subtype, hasOutput: done.subtype === 'success' && outputOf(call.role, done, reports.map((r) => r.report)) !== undefined, done: continued, answersInText: answersInText(call.role) });
         if (next === null) break;
         spent = addUsage(spent, toUsage(model, done));
         messages = query({ prompt: next.prompt, options: { ...this.sdkOptions(call, opened, db), resume: done.session_id } });
@@ -264,8 +333,9 @@ export class AgentSdkTeamMember implements TeamMemberPort {
       const error = `${result.subtype}: ${result.errors.join(' / ')}`;
       return { output: null, error, usage, fetched, blocked: accountBlock(error), partial, opened: [...openedPaths] };
     }
-    const output = outputOf(call.role, result);
-    return { output: output ?? null, error: output === undefined ? (answersInText(call.role) ? '답 글이 없습니다.' : '구조화 출력이 없습니다.') : null, usage, fetched, partial, opened: [...openedPaths], sessionId: result.session_id };
+    const shown = await Promise.all(reports.map(async (r) => ({ ...r.report, text: await withWrittenFiles(r.report.text, watch?.written(r.id) ?? [], this.options.cwd) })));
+    const output = outputOf(call.role, result, shown);
+    return { output: output ?? null, error: output === undefined ? (answersInText(call.role) ? '답 글이 없습니다.' : '구조화 출력이 없습니다.') : null, usage, fetched, partial, opened: [...openedPaths], sessionId: result.session_id, ...(context !== undefined ? { contextTokens: context } : {}) };
   }
 
   /** 다른 폴더도 읽거나 도구 묶음을 붙이는 호출은 띄울 때의 설정이 달라서 미리 띄운 프로세스를 쓰지 않는다. */
@@ -482,7 +552,7 @@ export function crewSteps(watch: CrewWatch, message: SDKMessage): CrewStep[] {
     for (const b of blocks(message.message.content)) {
       if (b['type'] !== 'tool_use' || typeof b['id'] !== 'string' || typeof b['name'] !== 'string') continue;
       const input = typeof b['input'] === 'object' && b['input'] !== null ? (b['input'] as Record<string, unknown>) : {};
-      const step = watch.toolUse({ id: b['id'], name: b['name'], input }, message.parent_tool_use_id);
+      const step = watch.toolUse({ id: b['id'], name: b['name'], input }, message.parent_tool_use_id ?? null);
       if (step !== null) steps.push(step);
     }
   } else if (message.type === 'user') {
@@ -493,6 +563,32 @@ export function crewSteps(watch: CrewWatch, message: SDKMessage): CrewStep[] {
     }
   }
   return steps;
+}
+
+/** assistant 메시지 사용량 → 그 턴의 맥락 크기(입력 + 캐시 쓰기 + 캐시 읽기). 사용량이 없으면 undefined */
+function contextOf(usage: unknown): number | undefined {
+  if (typeof usage !== 'object' || usage === null) return undefined;
+  const u = usage as Record<string, unknown>;
+  const n = (k: string): number => (typeof u[k] === 'number' ? (u[k] as number) : 0);
+  const total = n('input_tokens') + n('cache_creation_input_tokens') + n('cache_read_input_tokens');
+  return total > 0 ? total : undefined;
+}
+
+/** 지배인에게 돌아온 팀원 결과(지배인 세션의 tool_result) → 팀원 보고 */
+export function crewReports(watch: CrewWatch, message: SDKMessage): { readonly id: string; readonly report: CrewReport }[] {
+  // 지배인에게 돌아온 결과에는 parent_tool_use_id 가 없다(2026-12-12 실측). 팀원 세션 안의 메시지만 그 값이 있다
+  if (message.type !== 'user' || message.parent_tool_use_id != null) return [];
+  const content = message.message.content;
+  if (!Array.isArray(content)) return [];
+  const out: { id: string; report: CrewReport }[] = [];
+  for (const b of content as unknown[]) {
+    if (typeof b !== 'object' || b === null) continue;
+    const block = b as Record<string, unknown>;
+    if (block['type'] !== 'tool_result' || typeof block['tool_use_id'] !== 'string') continue;
+    const report = watch.reportOf(block['tool_use_id'], toolResultText(block['content']));
+    if (report !== null) out.push({ id: block['tool_use_id'], report });
+  }
+  return out;
 }
 
 /** assistant 메시지 내용에서 마지막 글 블록. 없으면 null. */

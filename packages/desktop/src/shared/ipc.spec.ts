@@ -36,6 +36,11 @@ describe('jobView', () => {
     expect(view.lastLine).toBeNull();
   });
 
+  it('팀원 보고를 그대로 답으로 썼으면 답한 팀원을 보내고, 팀장이 답했으면 보내지 않는다', () => {
+    expect(jobView(job().start().withResult('# 회고', { canGoDeeper: false, knowledgeMissing: false, answeredBy: 'writer' })).answeredBy).toBe('writer');
+    expect(jobView(job().start().withResult('답'))).not.toHaveProperty('answeredBy');
+  });
+
   it('지금 일하는 팀원과 마지막 한 줄을 알린다', () => {
     const view = jobView(job().start().noted('tester', '재현 테스트 작성', AT).noted(null, '파일 3개 읽음', AT));
     expect(view.role).toBe('tester');

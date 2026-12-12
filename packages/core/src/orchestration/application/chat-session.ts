@@ -456,11 +456,12 @@ export class ChatSession {
     if (!usable(result) && result.usage.turns === 0) result = await call(null);
     if (result.blocked != null) return { kind: 'blocked', ...result.blocked };
     const answer = DirectAnswerDto.read(result.output) ?? stoppedMember(result)?.report(result.partial ?? null) ?? `끝까지 하지 못했어요${result.error !== null ? `: ${result.error.split('\n')[0]!.slice(0, 200)}` : ''}`;
-    if (result.sessionId !== undefined) this.answerChain = DirectChain.after(continued ? chain : null, { id: result.sessionId, tier: setting.tier, at: this.deps.now(), context: result.usage.inputTokens + result.usage.cacheReadTokens, continued });
+    if (result.sessionId !== undefined) this.answerChain = DirectChain.after(continued ? chain : null, { id: result.sessionId, tier: setting.tier, at: this.deps.now(), context: result.contextTokens ?? result.usage.inputTokens + result.usage.cacheReadTokens, continued });
     this.lastAnswer = null;
     await this.deps.memory.save(WorkMemory.fromAnswer({ id: this.deps.newId(), at: this.at(), question: input, answer, citedFiles: [], basis: null }));
     this.turns.push({ input, result: `답: ${answer.slice(0, KEPT_RESULT_CHARS)}` });
-    return { kind: 'answer', answer, checked: [], costUsd: this.costUsd - costBefore, durationMs: this.deps.now() - started, basis: null, canGoDeeper: !deeper && setting.tier !== 'fable', ...toolsPart(result.usage.tools) };
+    const by = DirectAnswerDto.answeredBy(result.output);
+    return { kind: 'answer', answer, checked: [], costUsd: this.costUsd - costBefore, durationMs: this.deps.now() - started, basis: null, canGoDeeper: !deeper && setting.tier !== 'fable', ...toolsPart(result.usage.tools), ...(by !== null ? { answeredBy: by } : {}) };
   }
 
   clear(): void {

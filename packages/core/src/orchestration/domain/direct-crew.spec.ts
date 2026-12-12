@@ -37,6 +37,25 @@ describe('메인 채팅 진행 줄', () => {
     expect(watch.toolResult('t1')).toBeNull();
   });
 
+  it('팀원에게 넘긴 일의 결과 글은 그 팀원 보고로 남기고, 이름 없는 도우미·다른 도구 결과는 보고가 아니다', () => {
+    const watch = CrewWatch.start();
+    watch.toolUse({ id: 't1', name: 'Agent', input: { subagent_type: 'writer', description: '회고 글' } }, null);
+    watch.toolUse({ id: 't2', name: 'Agent', input: { description: '도우미' } }, null);
+    expect(watch.reportOf('t1', '# 회고')).toEqual({ role: 'writer', text: '# 회고' });
+    expect(watch.reportOf('t2', '도우미 글')).toBeNull();
+    expect(watch.reportOf('other', '읽은 파일')).toBeNull();
+    expect(watch.reportOf('t1', '  ')).toBeNull();
+  });
+
+  it('팀원이 Write 로 쓴 파일을 그 넘김마다 기억한다(보고에 파일 내용을 다시 쓰지 않아도 rauha 가 보여 주게)', () => {
+    const watch = CrewWatch.start();
+    watch.toolUse({ id: 't1', name: 'Agent', input: { subagent_type: 'writer', description: '회고 글' } }, null);
+    watch.toolUse({ id: 'a', name: 'Write', input: { file_path: 'E:/repo/docs/retro.md', content: '...' } }, 't1');
+    watch.toolUse({ id: 'b', name: 'Write', input: { file_path: 'E:/repo/other.md', content: '...' } }, null);
+    expect(watch.written('t1')).toEqual(['E:/repo/docs/retro.md']);
+    expect(watch.written('t9')).toEqual([]);
+  });
+
   it('돌아온 뒤에 늦게 온 그 팀원의 도구 줄도 누구 일인지 붙인다', () => {
     const watch = CrewWatch.start();
     watch.toolUse({ id: 't1', name: 'Agent', input: { subagent_type: 'debugger', description: '원인' } }, null);
