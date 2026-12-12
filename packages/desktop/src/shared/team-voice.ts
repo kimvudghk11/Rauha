@@ -79,19 +79,26 @@ const SPICE: Readonly<Record<string, readonly string[]>> = {
   fantasy: ['길드의 이름으로!', '이번 퀘스트도 깰게요.', '검 갈아 두겠습니다.'],
 };
 
-/** 넘겨받는 말. {p} 는 앞 사람 이름, {p이} 는 이름 + 받침에 맞는 이/가 */
-const HANDOFF: Readonly<Record<'checkBuild' | 'planToBuild' | 'testToBuild' | 'fixAfterCheck' | 'toMake' | 'any', readonly string[]>> = {
+/**
+ * 넘겨받는 말. {p} 는 앞 사람을 부르는 말(이름님), {p이} 는 거기에 주격 조사(님이).
+ * 팀원끼리도 팀장에게도 존칭으로 부르고 높임말을 쓴다(2026-12-12 사용자: "지배인 → 팀원이면 '지배인님!' 해야 한다").
+ */
+const HANDOFF: Readonly<Record<'fromLead' | 'toLead' | 'checkBuild' | 'planToBuild' | 'testToBuild' | 'fixAfterCheck' | 'toMake' | 'any', readonly string[]>> = {
+  // 팀장(지배인·반장·길드마스터 …)에게 일을 받을 때: 지시를 받는 말
+  fromLead: ['네, {p}! 맡겨 주신 거 바로 할게요.', '알겠습니다, {p}!', '{p}, 맡겨 주셔서 감사해요. 바로 볼게요.', '네, {p}! 제가 맡을게요.'],
+  // 팀장이 팀원에게 결과를 돌려받을 때: 수고를 알아주고 결과를 본다
+  toLead: ['{p}, 고생 많으셨어요. 결과 볼게요.', '{p}, 수고하셨어요! 받은 거 확인할게요.', '{p}, 감사해요. 이어서 제가 정리할게요.'],
   // 만든 것을 확인 팀원이 받을 때: 장난스럽게 따지기도 한다(사실 판정은 진행 글이 한다)
-  checkBuild: ['{p}, 왜 이렇게 했어요!! …농담이고요, 꼼꼼히 볼게요.', '{p}님 거 넘겨받았어요. 냉정하게 볼게요!', '{p}, 이거 받았어요. 빈틈부터 찔러 볼게요.', '{p}, 오 생각보다 괜찮은데요? 그래도 봐야죠.'],
+  checkBuild: ['{p}, 왜 이렇게 하셨어요!! …농담이고요, 꼼꼼히 볼게요.', '{p} 거 넘겨받았어요. 냉정하게 볼게요!', '{p}, 이거 받았어요. 빈틈부터 찔러 볼게요.', '{p}, 오 생각보다 괜찮은데요? 그래도 봐야죠.'],
   // 계획을 받아 만드는 팀원이 받을 때
-  planToBuild: ['오 {p}, 이거 좋은데요? 제가 더 만들어 볼게요.', '{p}, 받았어요! 바로 손댈게요.', '{p이} 잡아 준 대로 만들어 볼게요.', '{p}, 계획 깔끔하네요. 이대로 갑니다!'],
+  planToBuild: ['오 {p}, 이거 좋은데요? 제가 더 만들어 볼게요.', '{p}, 받았어요! 바로 손댈게요.', '{p이} 잡아 주신 대로 만들어 볼게요.', '{p}, 계획 깔끔하네요. 이대로 갑니다!'],
   // TDD: 테스트 팀원이 실패하는 테스트를 넘길 때
-  testToBuild: ['{p}, 빨간불 잘 받았어요! 초록불로 바꿔 볼게요.', '{p이} 써 준 테스트대로 가 볼게요.', '{p}, 실패하는 거 확인했어요. 이제 제 차례!'],
+  testToBuild: ['{p}, 빨간불 잘 받았어요! 초록불로 바꿔 볼게요.', '{p이} 써 주신 테스트대로 가 볼게요.', '{p}, 실패하는 거 확인했어요. 이제 제 차례예요!'],
   // 확인 팀원이 짚은 것을 받아 다시 만드는 팀원이 받을 때
-  fixAfterCheck: ['{p}, 지적 고마워요. 제가 더 고쳐 볼게요.', '앗 {p}, 거기 놓쳤네요! 바로 고칠게요.', '{p} 말이 맞아요. 다시 손볼게요.'],
+  fixAfterCheck: ['{p}, 짚어 주셔서 감사해요. 제가 더 고쳐 볼게요.', '앗 {p}, 거기 놓쳤네요! 바로 고칠게요.', '{p} 말씀이 맞아요. 다시 손볼게요.'],
   // 쓰고 꾸미는 팀원이 받을 때
   toMake: ['오 이거 좋은데요, {p}! 제가 더 다듬어 볼게요.', '{p}, 재료 좋네요. 제가 살려 볼게요.', '{p}, 받았어요. 예쁘게 만들어 볼게요.'],
-  any: ['{p}, 이어받을게요.', '{p}, 바통 받았어요!', '{p}, 수고했어요. 여기서부터 제가 할게요.', '{p}, 넘겨준 거 잘 받았어요.'],
+  any: ['{p}, 이어받을게요.', '{p}, 바통 받았어요!', '{p}, 수고하셨어요. 여기서부터 제가 할게요.', '{p}, 넘겨주신 거 잘 받았어요.'],
 };
 
 /** 무대 말풍선(끝·멈춤): 컨셉마다 */
@@ -135,7 +142,12 @@ export function voiceOf(role: string, message: string, index: number, options: V
   return `${base} ${spice[pick(role, index, seed) % spice.length]}`;
 }
 
+/** 팀장 자리: 메인 칸 얼굴(intake, 메인 Claude 줄도 asLead 로 여기에 온다) */
+const LEADS: ReadonlySet<string> = new Set(['intake']);
+
 function handoffKind(from: string, to: string): keyof typeof HANDOFF {
+  if (LEADS.has(from)) return 'fromLead';
+  if (LEADS.has(to)) return 'toLead';
   const a = GROUP[from];
   const b = GROUP[to];
   if (b === 'check' && (a === 'build' || a === 'make')) return 'checkBuild';
@@ -151,8 +163,15 @@ export function handoffLine(from: string, fromName: string, to: string, index: n
   const kind = handoffKind(from, to);
   const list = HANDOFF[kind];
   // 반응 말은 셋 중 둘 꼴로, 나머지는 평범하게 이어받는다(늘 같은 반응이면 금방 질린다)
-  const use = kind !== 'any' && pick(from, to, index, seed, 'k') % 3 === 0 ? HANDOFF.any : list;
-  return use[pick(from, to, index, seed) % use.length]!.replace('{p이}', withSubject(fromName)).replace('{p}', fromName);
+  const use = kind !== 'any' && kind !== 'fromLead' && kind !== 'toLead' && pick(from, to, index, seed, 'k') % 3 === 0 ? HANDOFF.any : list;
+  const called = honorific(fromName);
+  return use[pick(from, to, index, seed) % use.length]!.replace('{p이}', withSubject(called)).replace('{p}', called);
+}
+
+/** 부르는 말: 이름 + 님(이미 님으로 끝나면 그대로) */
+function honorific(name: string): string {
+  const n = name.trim();
+  return n.endsWith('님') ? n : `${n}님`;
 }
 
 /** 이름 + 주격 조사(받침이 있으면 이, 없거나 한글이 아니면 가): 기획이 · 나래가 · MD가 */

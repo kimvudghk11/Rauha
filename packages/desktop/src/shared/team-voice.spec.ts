@@ -27,14 +27,14 @@ describe('팀 대화 줄', () => {
       { role: 'tester', roleName: '집게', message: '테스트가 실패하는지 확인' },
     ]);
     expect(lines.map((l) => l.who)).toEqual(['델피', '집게', '집게']);
-    expect(lines[1]!.text.startsWith('델피')).toBe(true);
+    expect(lines[1]!.text).toContain('델피님');
     expect(lines[1]!.text).toContain('재현 테스트를 쓰는 중');
     expect(lines[2]!.text.startsWith('델피')).toBe(false);
   });
 
   it('만든 것을 확인 팀원이 넘겨받으면 장난스럽게 따지거나, 만드는 팀원이 넘겨받으면 반기며 더 해 보겠다고 한다', () => {
     const fromBuilder = Array.from({ length: 40 }, (_, i) => i).map((seed) => teamChat([{ role: 'implementer', roleName: '토비', message: '구현' }, { role: 'reviewer', roleName: '루루', message: '검토' }], 14, { seed })[1]!.text);
-    expect(fromBuilder.some((t) => t.includes('왜 이렇게 했어요'))).toBe(true);
+    expect(fromBuilder.some((t) => t.includes('왜 이렇게 하셨어요'))).toBe(true);
     const toMaker = Array.from({ length: 40 }, (_, i) => i).map((seed) => teamChat([{ role: 'planner', roleName: '보리', message: '계획' }, { role: 'implementer', roleName: '토비', message: '구현' }], 14, { seed })[1]!.text);
     expect(toMaker.some((t) => /좋은데요/.test(t) && /제가 더/.test(t))).toBe(true);
   });
@@ -83,8 +83,8 @@ describe('넘겨받는 말', () => {
     expect(lines('reviewer', '리뷰어', 'implementer').some((l) => /고치|고쳐|손볼/.test(l))).toBe(true);
   });
 
-  it('만든 것을 확인 팀원이 받으면 가끔 "왜 이렇게 했어요!!" 하고 따진다', () => {
-    expect(lines('implementer', '구현', 'reviewer').some((l) => l.includes('왜 이렇게 했어요!!'))).toBe(true);
+  it('만든 것을 확인 팀원이 받으면 가끔 "왜 이렇게 하셨어요!!" 하고 따진다', () => {
+    expect(lines('implementer', '구현', 'reviewer').some((l) => l.includes('왜 이렇게 하셨어요!!'))).toBe(true);
   });
 
   it('테스트 팀원이 실패하는 테스트를 넘기면 구현 팀원은 지적이 아니라 빨간불·초록불로 받는다', () => {
@@ -93,10 +93,56 @@ describe('넘겨받는 말', () => {
     expect(got.some((l) => /빨간불|초록불|테스트/.test(l))).toBe(true);
   });
 
-  it('이름 뒤 조사는 받침에 맞춘다(기획이·나래가)', () => {
+  it('부르는 이름에는 님을 붙이고 조사는 님에 맞춘다(기획님이·나래님이)', () => {
     const all = [...lines('planner', '기획', 'implementer'), ...lines('planner', '나래', 'implementer')].join('\n');
-    expect(all).not.toMatch(/기획가|나래이/);
-    expect(all).toMatch(/기획이 |나래가 /);
+    expect(all).not.toMatch(/기획이 |나래가 |님가/);
+    expect(all).toMatch(/기획님이 |나래님이 /);
+  });
+
+  // 모든 테마의 팀장(Delfi·지배인·아서·음메·든든·한결·반장·코스모)과 팀원 이름에 같은 규칙이 걸린다(테마는 이름만 바꾼다)
+  const LEADS = ['Delfi', '지배인', '아서', '음메', '든든', '한결', '반장', '코스모'];
+  const ROLES = ['intake', 'planner', 'surveyor', 'implementer', 'tester', 'reviewer', 'writer', 'designer', 'debugger', 'operator'];
+
+  it('팀원이 서로 부를 때는 어느 테마든 "이름님"으로 부르고, 맨 이름에 쉼표만 찍어 부르지 않는다(지배인 → "지배인님!")', () => {
+    for (const name of [...LEADS, '라떼', '토비']) {
+      for (const from of ROLES) for (const to of ROLES) {
+        if (from === to) continue;
+        for (const line of lines(from, name, to)) {
+          expect(line, `${from}→${to}: ${line}`).toContain(`${name}님`);
+          expect(line, line).not.toMatch(new RegExp(`${name}(,| 말이|가 |이 )`));
+          expect(line, line).not.toContain('님님');
+        }
+      }
+    }
+  });
+
+  it('부른 사람에게는 높임말을 쓴다(했어요·고마워요·넘겨준 대신 하셨어요·감사해요·넘겨주신)', () => {
+    const all = ROLES.flatMap((from) => ROLES.filter((to) => to !== from).flatMap((to) => lines(from, '지배인', to))).join('\n');
+    expect(all).not.toMatch(/수고했어요|고마워요|넘겨준 |잡아 준 |써 준 |왜 이렇게 했어요/);
+    expect(all).toMatch(/수고하셨어요/);
+  });
+
+  it('팀장에게 일을 받는 팀원은 지시를 받는 말로 답한다("네, 지배인님!"), 팀장에게 수고했다고 하지 않는다', () => {
+    for (const to of ROLES.filter((r) => r !== 'intake')) {
+      const got = lines('intake', '지배인', to);
+      for (const line of got) expect(line, line).not.toMatch(/수고하셨|이어받을게요|바통/);
+      expect(got.some((l) => /네, 지배인님|알겠습니다|맡겨 주신/.test(l)), to).toBe(true);
+    }
+  });
+
+  it('팀원에게 결과를 돌려받는 팀장은 수고를 알아주고 결과를 보겠다고 한다', () => {
+    for (const from of ROLES.filter((r) => r !== 'intake')) {
+      const got = lines(from, '라떼', 'intake');
+      for (const line of got) expect(line, line).not.toMatch(/이어받을게요|바통|제 차례|왜 이렇게/);
+      expect(got.some((l) => /고생|수고/.test(l)), from).toBe(true);
+    }
+  });
+
+  it('지배인이 넘긴 팀원은 팀 대화에서 "지배인님"을 부르며 받는다', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const chat = teamChat([{ role: 'intake', roleName: '지배인', message: '요청 읽는 중' }, { role: 'implementer', roleName: '라떼', message: '구현 중', fromLead: true }], 14, { set: 'cafe', seed });
+      expect(chat[1]!.text.startsWith('지배인님') || chat[1]!.text.includes(' 지배인님') || chat[1]!.text.includes('오 지배인님') || chat[1]!.text.includes('앗 지배인님'), chat[1]!.text).toBe(true);
+    }
   });
 });
 
