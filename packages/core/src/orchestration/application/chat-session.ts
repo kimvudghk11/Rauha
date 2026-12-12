@@ -456,7 +456,7 @@ export class ChatSession {
     if (!usable(result) && result.usage.turns === 0) result = await call(null);
     if (result.blocked != null) return { kind: 'blocked', ...result.blocked };
     const answer = DirectAnswerDto.read(result.output) ?? stoppedMember(result)?.report(result.partial ?? null) ?? `끝까지 하지 못했어요${result.error !== null ? `: ${result.error.split('\n')[0]!.slice(0, 200)}` : ''}`;
-    if (result.sessionId !== undefined) this.answerChain = DirectChain.after(continued ? chain : null, { id: result.sessionId, tier: setting.tier, at: this.deps.now(), context: result.contextTokens ?? result.usage.inputTokens + result.usage.cacheReadTokens, continued });
+    if (result.sessionId !== undefined) this.answerChain = DirectChain.after(continued ? chain : null, { id: result.sessionId, tier: setting.tier, at: this.deps.now(), context: contextSize(result), continued });
     this.lastAnswer = null;
     await this.deps.memory.save(WorkMemory.fromAnswer({ id: this.deps.newId(), at: this.at(), question: input, answer, citedFiles: [], basis: null }));
     this.turns.push({ input, result: `답: ${answer.slice(0, KEPT_RESULT_CHARS)}` });
@@ -913,7 +913,8 @@ ${SINGLE_REPO_NOTE}
     const kept = chained !== null && (chained.output !== null || chained.blocked) ? chained : null;
     const result = kept ?? (await send([]));
     // 이 답의 맥락 크기: 다음에 이을지 정할 때 쓴다(이은 호출은 앞 대화까지 다시 읽어 그만큼 커진다)
-    const context = result.usage.inputTokens + result.usage.cacheReadTokens;
+    // 누적 토큰(SDK 는 이은 세션의 앞 몫까지 더해 준다)이 아니라 마지막 턴의 맥락 크기로 잰다
+    const context = contextSize(result);
     if (depth === 'deep') {
       const files = result.sessionId !== undefined && result.output !== null ? await this.dirtyFiles() : undefined;
       this.answerChain = result.sessionId !== undefined && result.output !== null ? { id: result.sessionId, tier: setting.tier, at: this.deps.now(), count: kept !== null && redo === null ? chain!.count + 1 : 0, context, ...(files !== undefined ? { files } : {}) } : null;
@@ -1040,7 +1041,7 @@ ${SINGLE_REPO_NOTE}
     let extraCostUsd = 0;
     for (let round = 0; round < FOLLOW_UPS; round += 1) {
       // 큰 대화를 이어 다시 읽고 답 전체를 다시 쓰면 본 답보다 비싸다. 그때는 남은 항목을 보여 주고 "더 깊게"는 사용자가 고른다
-      if (result.usage.inputTokens + result.usage.cacheReadTokens > FOLLOW_UP_CONTEXT_MAX) break;
+      if (contextSize(result) > FOLLOW_UP_CONTEXT_MAX) break;
       const previous = this.tryRead(() => AnswerDto.from(result.output));
       const followUp = depth === 'deep' && previous !== null ? coverage.followUp() : null;
       if (followUp === null) break;
@@ -1178,4 +1179,9 @@ ${SINGLE_REPO_NOTE}
   private at(): string {
     return new Date(this.deps.now()).toISOString();
   }
+}
+
+/** 다음에 이을 때 다시 읽힐 대화 크기: 마지막 턴의 맥락. 모르면 누적 토큰으로 어림한다 */
+function contextSize(result: MemberResult): number {
+  return result.contextTokens ?? result.usage.inputTokens + result.usage.cacheReadTokens;
 }

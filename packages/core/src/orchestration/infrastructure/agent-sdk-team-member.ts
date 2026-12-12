@@ -602,17 +602,20 @@ function emptyUsage(model: string, durationMs: number): MemberUsage {
   return { model, durationMs, costUsd: 0, turns: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, denials: [], endReason: 'error' };
 }
 
-/** 이어서 부른 호출들의 사용량을 하나로 합친다. 종료 이유와 거절 목록은 마지막 호출의 것이다. */
+/**
+ * 같은 세션을 이어서 부른 호출들의 사용량을 하나로. SDK 는 이은 세션의 비용·턴·토큰을 앞 몫까지 누적해 주므로(2026-12-12 실측)
+ * 더하지 않고 큰 값을 쓴다(오류로 빈 사용량이 와도 앞 몫을 잃지 않게). 시간은 더하고, 종료 이유는 마지막 것, 거절은 합친다.
+ */
 export function addUsage(before: MemberUsage | null, last: MemberUsage): MemberUsage {
   if (before === null) return last;
   return {
     ...last,
     durationMs: before.durationMs + last.durationMs,
-    costUsd: before.costUsd + last.costUsd,
-    turns: before.turns + last.turns,
-    inputTokens: before.inputTokens + last.inputTokens,
-    outputTokens: before.outputTokens + last.outputTokens,
-    cacheReadTokens: before.cacheReadTokens + last.cacheReadTokens,
+    costUsd: Math.max(before.costUsd, last.costUsd),
+    turns: Math.max(before.turns, last.turns),
+    inputTokens: Math.max(before.inputTokens, last.inputTokens),
+    outputTokens: Math.max(before.outputTokens, last.outputTokens),
+    cacheReadTokens: Math.max(before.cacheReadTokens, last.cacheReadTokens),
     denials: [...before.denials, ...last.denials],
   };
 }

@@ -106,9 +106,9 @@ describe('이어서 부른 호출의 사용량 합치기', () => {
     expect(addUsage(null, usage({}))).toEqual(usage({}));
   });
 
-  it('시간·턴·토큰은 더하고 종료 이유는 마지막 호출의 것을 쓴다', () => {
-    const sum = addUsage(usage({ endReason: 'error_max_turns', denials: ['Bash: x'] }), usage({ turns: 7, denials: ['Edit: y'] }));
-    expect(sum).toMatchObject({ durationMs: 20, turns: 10, inputTokens: 200, outputTokens: 100, cacheReadTokens: 10, endReason: 'success', denials: ['Bash: x', 'Edit: y'] });
+  it('이은 세션의 결과는 앞 몫까지 누적이라(SDK 문서·2026-12-12 실측) 비용·턴·토큰은 마지막 결과를 쓰고, 시간만 더하고, 거절은 합친다', () => {
+    const sum = addUsage(usage({ endReason: 'error_max_turns', denials: ['Bash: x'] }), usage({ costUsd: 0.25, turns: 7, inputTokens: 260, outputTokens: 90, cacheReadTokens: 40, denials: ['Edit: y'] }));
+    expect(sum).toMatchObject({ durationMs: 20, costUsd: 0.25, turns: 7, inputTokens: 260, outputTokens: 90, cacheReadTokens: 40, endReason: 'success', denials: ['Bash: x', 'Edit: y'] });
   });
 });
 
