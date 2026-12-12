@@ -6,7 +6,7 @@ import { SecretPolicy } from '../domain/secret-policy.js';
 import type { PromptLibrary } from './prompt-library.js';
 
 const seen: Options[] = [];
-let reply: { result: string; structured_output?: unknown } = { result: '' };
+let reply: { result: string; structured_output?: unknown; is_error?: boolean } = { result: '' };
 /** 결과 앞에 흘려보낼 세션 메시지(팀원 넘김·결과) */
 let script: unknown[] = [];
 
@@ -33,6 +33,7 @@ const call = (role: MemberRole) => ({ role, setting: RoleSettingsDto.defaults().
 beforeEach(() => {
   seen.length = 0;
   script = [];
+  reply = { result: '' };
 });
 
 const handOff = (id: string, role: string) => ({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id, name: 'Agent', input: { subagent_type: role, description: '맡김' } }] } });
@@ -112,6 +113,15 @@ describe('지배인 답의 모양', () => {
     reply = { result: '  ' };
     const r = await member().run(call('direct'));
     expect(r.output).toBeNull();
+  });
+
+  it('로그인이 풀려 SDK 가 오류 표시(is_error)를 단 결과를 주면 그 글을 답으로 쓰지 않고 로그인 막힘으로 알린다(영어 오류 문장이 답 카드에 나갔다)', async () => {
+    // 실측(2026-12-12): subtype 은 success 인데 is_error 가 true 이고 result 에 오류 문장이 든다
+    reply = { result: 'Failed to authenticate: OAuth session expired and could not be refreshed', is_error: true };
+    const r = await member().run(call('direct'));
+    expect(r.output).toBeNull();
+    expect(r.error).toContain('Failed to authenticate');
+    expect(r.blocked?.reason).toBe('login');
   });
 
   it('다른 팀원은 지금처럼 정해 둔 모양(구조화 출력)으로 받는다', async () => {

@@ -117,6 +117,15 @@ const answersInText = (role: MemberRole): boolean => role === 'direct';
  * 결과 메시지에서 이 역할의 출력을 꺼낸다. 글로 답하는 역할(지배인)은 마지막 글에 팀원 보고를 넣어
  * { answer, by } 로 감싼다(DirectAnswerDto 가 읽는다).
  */
+/**
+ * 결과가 실패면 그 오류 문장, 아니면 null. 로그인이 풀렸을 때 SDK 는 subtype 을 success 로 두고 is_error 와 함께
+ * 오류 문장을 result 에 넣는다(2026-12-12 실측). 글을 답으로 쓰는 지배인은 이걸 놓치면 영어 오류 문장을 답으로 보여 줬다.
+ */
+function failureOf(done: SDKResultMessage): string | null {
+  if (done.subtype !== 'success') return `${done.subtype}: ${done.errors.join(' / ')}`;
+  return done.is_error ? done.result || '오류 결과를 받았습니다.' : null;
+}
+
 function outputOf(role: MemberRole, done: { readonly result?: string; readonly structured_output?: unknown }, reports: readonly CrewReport[] = []): unknown {
   if (!answersInText(role)) return done.structured_output;
   return CrewAnswer.compose(done.result ?? '', reports) ?? undefined;
@@ -299,9 +308,9 @@ export class AgentSdkTeamMember implements TeamMemberPort {
         }
         if (result === null || controller.signal.aborted) break;
         const done: SDKResultMessage = result;
-        const failure = done.subtype === 'success' ? null : `${done.subtype}: ${done.errors.join(' / ')}`;
+        const failure = failureOf(done);
         if (failure !== null && accountBlock(failure) !== null) break;
-        const next = MemberContinue.after({ endReason: done.terminal_reason ?? done.subtype, hasOutput: done.subtype === 'success' && outputOf(call.role, done, reports.map((r) => r.report)) !== undefined, done: continued, answersInText: answersInText(call.role) });
+        const next = MemberContinue.after({ endReason: done.terminal_reason ?? done.subtype, hasOutput: failure === null && done.subtype === 'success' && outputOf(call.role, done, reports.map((r) => r.report)) !== undefined, done: continued, answersInText: answersInText(call.role) });
         if (next === null) break;
         spent = addUsage(spent, toUsage(model, done));
         messages = query({ prompt: next.prompt, options: { ...this.sdkOptions(call, opened, db), resume: done.session_id } });
@@ -329,8 +338,9 @@ export class AgentSdkTeamMember implements TeamMemberPort {
     if (result === null) return { output: null, error: '결과 메시지를 받지 못했습니다.', usage: addUsage(spent, emptyUsage(model, Date.now() - started)), fetched, partial, opened: [...openedPaths] };
     const usage = { ...addUsage(spent, toUsage(model, result)), tools: tally.entries() };
     logCall(call.role, call.continueFrom !== undefined, usage, result);
-    if (result.subtype !== 'success') {
-      const error = `${result.subtype}: ${result.errors.join(' / ')}`;
+    const failed = failureOf(result);
+    if (failed !== null || result.subtype !== 'success') {
+      const error = failed ?? result.subtype;
       return { output: null, error, usage, fetched, blocked: accountBlock(error), partial, opened: [...openedPaths] };
     }
     const shown = await Promise.all(reports.map(async (r) => ({ ...r.report, text: await withWrittenFiles(r.report.text, watch?.written(r.id) ?? [], this.options.cwd) })));
