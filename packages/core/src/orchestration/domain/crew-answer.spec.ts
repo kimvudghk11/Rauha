@@ -34,6 +34,10 @@ describe('팀원 보고를 답으로 쓰기', () => {
     expect(CrewAnswer.compose('직접 고쳤어요.', [implementer])).toEqual({ answer: '직접 고쳤어요.', by: null });
   });
 
+  it('보고하지 않은 팀원 이름을 썼어도 보고가 있으면 가장 최근 보고로 채운다(답이 비어 한 번 더 부르면 세션만 쓰고 팀장이 헷갈렸다)', () => {
+    expect(CrewAnswer.compose('<report from="writr"/>', [implementer, writer])).toEqual({ answer: writer.text, by: 'writer' });
+  });
+
   it('보고하지 않은 팀원을 가리키면 그 표시만 지우고, 남은 글이 없으면 답이 없다', () => {
     expect(CrewAnswer.compose('<report from="writer"/>\n끝', [])).toEqual({ answer: '끝', by: null });
     expect(CrewAnswer.compose('<report from="writer"/>', [])).toBeNull();

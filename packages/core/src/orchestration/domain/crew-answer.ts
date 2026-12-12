@@ -24,18 +24,21 @@ export class CrewAnswer {
   static compose(leadText: string, reports: readonly CrewReport[]): { readonly answer: string; readonly by: MemberRole | null } | null {
     const latest = new Map<string, CrewReport>();
     for (const r of reports) latest.set(r.role, r);
-    const used = [...new Set([...leadText.matchAll(MARK)].map((m) => m[1]!.toLowerCase()).filter((role) => latest.has(role)))];
+    // 이름을 잘못 썼으면 가장 최근 보고를 가리킨 것으로 본다
+    const last = reports.at(-1);
+    const pick = (role: string): CrewReport | undefined => latest.get(role.toLowerCase()) ?? last;
+    const used = [...new Set([...leadText.matchAll(MARK)].map((m) => pick(m[1]!)?.role).filter((role): role is MemberRole => role !== undefined))];
     const named = used.length > 1;
     const answer = leadText
       .replace(MARK, (_, role: string) => {
-        const report = latest.get(role.toLowerCase());
+        const report = pick(role);
         if (report === undefined) return '';
         return named ? `**${CREW_WORK[report.role] ?? '팀원'} 팀원**\n${report.text.trim()}` : report.text.trim();
       })
       .replace(/\n{3,}/g, '\n\n')
       .trim();
     if (answer === '') return null;
-    const by = used.length === 1 && leadText.replace(MARK, '').trim().length <= SHORT_NOTE ? latest.get(used[0]!)!.role : null;
+    const by = used.length === 1 && leadText.replace(MARK, '').trim().length <= SHORT_NOTE ? used[0]! : null;
     return new CrewAnswer(answer, by);
   }
 }
