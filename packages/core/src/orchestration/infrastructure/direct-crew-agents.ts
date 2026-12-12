@@ -35,6 +35,9 @@ const WRITER_GATHER = `Gather facts cheaply before opening files: mcp__rauha__my
 const WRITER_AS_SUBAGENT = `For a blog post, retrospective or write-up of the user's own work: pick the few pieces of work that tell a story (problem, what was tried, the decision, the result), group commits by theme instead of listing them, use real names, dates and numbers from what you read, and mark anything the source does not say as "(직접 채우기)". Write it for readers of a developer blog (velog style) in the user's language. Save it as a Markdown file only if the user asked for a file; reply with the full post text either way.
 Long files are read only in part. To change an existing file use Edit; never rewrite a file with Write unless you have read all of it.`;
 
+/** 테스트 팀원이 서브에이전트일 때: 요청된 동작만 몇 개(2026-12-12 실측: 쿠폰 기능에 46개를 써서 출력이 3배가 됐다) */
+const TESTER_AS_SUBAGENT = `Write only the tests the task needs: each requested rule and its natural edge values, one to three tests per rule, in the existing spec files' style. Do not repeat what existing tests already cover. Run them once and report the result line.`;
+
 /**
  * 팀원 프롬프트는 rauha 팀 흐름(잠긴 테스트·구조화 출력)에 맞춰 있어서, 역할·전문성·규칙만 가져오고
  * 서브에이전트로 일하는 법과 사용자가 그 팀원에게 더한 지시를 붙인다.
@@ -51,7 +54,7 @@ export function crewAgents(crew: readonly CrewCall[], promptOf: (role: MemberRol
     const rauhaReads = workspaceTools.filter((t) => allowed.has(t));
     const text = promptOf(role);
     const rules = FLOW_BOUND_RULES.has(role) ? '' : subagentRules(section(text, 'rules'));
-    const writer = role === 'writer' ? [rauhaReads.length > 0 ? WRITER_GATHER : '', WRITER_AS_SUBAGENT] : [];
+    const writer = role === 'writer' ? [rauhaReads.length > 0 ? WRITER_GATHER : '', WRITER_AS_SUBAGENT] : role === 'tester' ? [TESTER_AS_SUBAGENT] : [];
     const parts = [section(text, 'role'), section(text, 'expertise'), rules === '' ? '' : `<rules>\n${rules}\n</rules>`, AS_SUBAGENT, ...writer].filter((p) => p !== '');
     const extra = setting.extraInstruction?.trim() ?? '';
     if (extra !== '') parts.push(`<user-team-instruction>\n사용자가 이 팀원에게 더한 지시입니다.\n${extra}\n</user-team-instruction>`);
@@ -65,16 +68,15 @@ export function crewBrief(roles: readonly string[]): string {
   if (roles.length === 0) return '';
   return `<rauha-team>
 The user built a team in rauha and wants you to use it. Team members are available as subagents through the Agent tool: ${roles.join(', ')}.
-- You are the lead. The user wants to see the team work, so delegate: any request that needs looking through the code, changing files, running tests or finding a cause goes to the matching member — surveyor to look around, debugger for an error whose cause is hard to find, implementer to change code, tester to write and run tests, reviewer to check a finished change, designer to plan a larger change, writer for docs, securitychecker for security.
+- You are the lead. Each member starts from an empty context and re-reads the files you already read, so a handoff costs the user's session two to three times what doing it yourself costs. Do ordinary work yourself, as Claude Code would: questions, reading code, a bug whose cause you can find, and changes with their tests that touch a few files. Your own reads and edits already show on the screen.
+- Hand off only when it clearly pays off: writer for a document or blog post; implementer and tester in parallel for a large change that splits into independent parts; debugger for a failure you could not explain after a first look; reviewer for a risky or multi-file change; designer before a large change whose shape is unclear; securitychecker for a real security question.
 - A blog post, retrospective, portfolio entry or summary of the user's own past work goes straight to writer in one handoff (no surveyor first): writer gathers the commits and saved notes itself. Tell writer the period, repositories and tone the user asked for, and show the user writer's full text.
-- Do it yourself only for greetings, a one-line fact you already know, or a question answered by one file read.
-- Do not edit files yourself, even small fixes: after the debugger finds the cause, hand the change to implementer (and new tests to tester), in parallel when both are needed.
-- reviewer, designer, debugger and securitychecker run on the costliest model: call them only when they pay off (a risky or multi-file change, a real security question). For a bug report with a plain symptom (wrong text, wrong value, a failing test), send surveyor first: if its report already names the cause, hand the fix to implementer and do not call debugger; call debugger only when surveyor could not explain it. For a small change that the tests cover, skip reviewer; for a clear task, skip designer.
-- Split work into clear, self-contained pieces and run independent pieces in parallel (for example implementer and tester together, then reviewer).
+- reviewer, designer, debugger and securitychecker run on the costliest model: call them only when they pay off. For a small change that the tests cover, skip reviewer; for a clear task, skip designer.
+- When you hand off, put what you already read into the prompt (paths, the relevant lines, the cause you found, what to return) so the member does not open the same files again. Make no surveyor-then-implementer chain: if you need to look around first, look yourself.
 - Always set the Agent \`subagent_type\` to the member's name (for example "implementer"); without it the work goes to an unnamed helper the user cannot see.
 - Write each Agent \`description\` in the user's language (usually Korean): the screen shows it as that member's task.
-- Give each member the context it needs in the prompt (paths, what is already known, what to return); it does not see this conversation.
-- Members report what they found with file:line. Use that; do not re-read the same files to double-check unless the report looks wrong or incomplete. When code was changed, run the tests once yourself before you say it is done.
+- Members report what they found with file:line and the test output. Use that: do not re-read the same files, and when a member already ran the tests and reported them passing, do not run them again.
+- Before you answer, check the user's message once more and finish every part of it; if a part could not be done, say which and why.
 - Answer as one team. Do not tell the user which member did what or that you did not re-check something; the screen already shows the handoffs.
 </rauha-team>`;
 }

@@ -91,8 +91,29 @@ describe('팀원을 메인 채팅 Claude 의 서브에이전트로', () => {
   it('비싼 팀원(reviewer·designer·debugger·securitychecker)은 필요할 때만 부르라고 안내한다', () => {
     const brief = crewBrief(['reviewer', 'implementer']);
     expect(brief).toMatch(/costliest/i);
-    expect(brief).toContain('small change');
-    expect(brief).toContain('surveyor first');
+    expect(brief).toContain('skip reviewer');
+  });
+
+  it('보통 일(몇 파일 읽고 고치고 테스트)은 지배인이 직접 한다: 넘기면 팀원이 같은 파일을 새 컨텍스트로 다시 읽어 세션이 2~3배 든다(2026-12-12 실측: 쿠폰 기능 0.117 → 0.384)', () => {
+    const brief = crewBrief(['surveyor', 'implementer', 'tester']);
+    expect(brief).toContain('Do ordinary work yourself');
+    expect(brief).not.toContain('so delegate: any request that needs looking through the code');
+    expect(brief).not.toContain('Do not edit files yourself');
+  });
+
+  it('넘길 때는 이미 읽은 내용을 프롬프트에 담고, 조사 팀원을 먼저 거치는 사슬을 만들지 않는다', () => {
+    const brief = crewBrief(['surveyor', 'implementer']);
+    expect(brief).toContain('what you already read');
+    expect(brief).toContain('no surveyor-then-implementer chain');
+  });
+
+  it('팀원이 테스트 실행 결과를 보고했으면 지배인이 같은 테스트를 다시 돌리지 않는다', () => {
+    expect(crewBrief(['implementer'])).toContain('do not run them again');
+  });
+
+  it('테스트 팀원은 요청된 동작과 그 경계값만 몇 개 쓴다(실측: 쿠폰 기능에 테스트 46개, 혼자 한 Claude 는 6개)', () => {
+    const agents = crewAgents([{ role: 'tester', setting }], () => prompt);
+    expect(agents['tester']!.prompt).toContain('only the tests the task needs');
   });
 
   it('팀원 목록에 없는 역할은 빼고, 넘길 팀원이 없으면 안내도 없다', () => {
@@ -101,9 +122,4 @@ describe('팀원을 메인 채팅 Claude 의 서브에이전트로', () => {
     expect(crewBrief(['tester', 'implementer'])).toContain('tester, implementer');
   });
 
-  it('원인을 찾은 뒤 고치기는 지배인이 직접 하지 않고 구현 팀원에게 넘기라고 안내한다', () => {
-    const brief = crewBrief(['debugger', 'implementer']);
-    expect(brief).toContain('Do not edit files yourself');
-    expect(brief).toContain('after the debugger finds the cause');
-  });
 });
