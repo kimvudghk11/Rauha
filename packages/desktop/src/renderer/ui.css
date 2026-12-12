@@ -216,3 +216,11 @@ button.chip:hover { border-color: var(--accentfg); }
 /* Your style: 배운 취향 한 줄(말 · 근거 · 지우기) */
 .style-row { align-items: flex-start; gap: var(--s2); }
 .style-row .grow { min-width: 0; overflow-wrap: anywhere; }
+
+/* ── 나타남 효과: 대화상자·메뉴가 갑자기 튀어나오지 않게 짧게(90~140ms). 배경 막(.veil)은 그대로 둔다 —
+   첫 실행 마법사처럼 단계마다 막을 새로 만드는 곳에서 막까지 서서히 나오면 단계마다 배경이 깜빡였다 ── */
+.veil > .dialog { animation: ui-rise .14s cubic-bezier(.2, .8, .2, 1); }
+.menu { animation: ui-fade .09s ease-out; }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(4px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .veil > .dialog, .menu { animation: none; } }

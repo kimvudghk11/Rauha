@@ -70,5 +70,7 @@
 .todo .rhead .hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .todo .ttools { gap: var(--s2); }
 .todo .ttools > .bar { flex: 0 1 auto; }
+/* 검색칸이 공용 .bar .grow(min-width 0)에 눌려 0 가까이 줄고 필터가 오른쪽 밖으로 나갔다 → 160px 아래로는 줄지 않고 필터가 다음 줄로 */
+.todo .ttools > input.grow { flex: 1 1 200px; min-width: 160px; }
 .todo .tg { height: var(--h-md); }
 .dlabels > .tchips:empty { display: none; }
