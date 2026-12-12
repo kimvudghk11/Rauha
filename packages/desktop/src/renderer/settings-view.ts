@@ -73,6 +73,43 @@ export function limitBar(label: string, w: UsageWindowView | null): HTMLElement 
 }
 
 /** Settings 탭: 계정·한도 / 작업 폴더 / 알림 / 화면 / 권한 / 정보 저장·캐릭터(곧) */
+/**
+ * 설정 화면 틀: 왼쪽 칸 목록 | 오른쪽 칸들(폭 제한). 칸 목록을 누르면 그 칸으로 스크롤하고, 스크롤하면 보고 있는 칸에 불이 들어온다.
+ * 넓은 창에서 라벨과 오른쪽 끝 선택칸이 1000px 넘게 떨어져 줄을 따라 읽기 어려웠다. 좁은 창(s/xs)에서는 목록을 숨긴다(CSS).
+ */
+export function withSectionNav(page: DocumentFragment, scroller: HTMLElement): DocumentFragment {
+  const panes = [...page.children].filter((n): n is HTMLElement => n instanceof HTMLElement && n.classList.contains('sec'));
+  if (panes.length < 2) return page;
+  const layout = el('div', 'set-layout');
+  const nav = el('nav', 'set-nav');
+  nav.setAttribute('aria-label', 'Settings sections');
+  const col = el('div', 'set-col');
+  const items = panes.map((pane) => {
+    const b = el('button', 'set-nav-item', pane.querySelector(':scope > .ph')?.textContent ?? '');
+    b.type = 'button';
+    b.addEventListener('click', () => pane.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    return b;
+  });
+  nav.append(...items);
+  // 칸들은 머리(.rhead) 바로 뒤 자리에서 오른쪽 열로 옮긴다
+  panes[0]!.before(layout);
+  col.append(...panes);
+  layout.append(nav, col);
+  const mark = (): void => {
+    const top = scroller.getBoundingClientRect().top + 48;
+    let on = 0;
+    panes.forEach((p, i) => {
+      if (p.getBoundingClientRect().top <= top) on = i;
+    });
+    // 맨 아래까지 내리면 마지막 칸(짧아서 위에 닿지 못하는 칸)에 불을 켠다
+    if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) on = panes.length - 1;
+    items.forEach((b, i) => b.classList.toggle('on', i === on));
+  };
+  scroller.onscroll = mark;
+  requestAnimationFrame(mark);
+  return page;
+}
+
 export function buildSettings(api: SettingsApi, onLayout: (layout: 'A' | 'B' | 'C') => void) {
   const root = el('section', 'settings');
   const section = (title: string, ...children: HTMLElement[]) => {
@@ -284,7 +321,7 @@ export function buildSettings(api: SettingsApi, onLayout: (layout: 'A' | 'B' | '
       });
       page.appendChild(section('Help', row('Copy the app state as one block', copy), status));
     }
-    root.replaceChildren(page);
+    root.replaceChildren(withSectionNav(page, root));
     restoreScroll();
   }
 

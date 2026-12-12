@@ -64,6 +64,8 @@ async function run(win) {
           await ev(`[...document.querySelectorAll('.ext-nav-item')].find((b) => b.textContent.includes(${JSON.stringify(LABEL[scene])}))?.click()`);
           await sleep(1200);
         }
+        // SHOT_EVAL=식: 찍기 전에 화면에서 돌려 결과를 글로 남긴다(누르고 나서의 상태 확인용)
+        if (process.env.SHOT_EVAL) console.log('EVAL', scene, width, JSON.stringify(await ev(process.env.SHOT_EVAL)));
         fs.writeFileSync(path.join(outDir, `${scene}-${width}.png`), (await wc.capturePage()).toPNG());
       }
     }
