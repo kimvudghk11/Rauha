@@ -50,7 +50,10 @@ export class ChatHistoryDto {
           return typeof role === 'string' && Object.hasOwn(ROLE_INFO, role) && message !== null ? [{ role, message }] : [];
         })
       : [];
-    return { id, request, status, stopReason: text(o['stopReason']), result: text(o['result']), toolsLine: text(o['toolsLine']), cast, queuedAt, endedAt: text(o['endedAt'], 100), thread: linked ? thread : null, inTask: linked && o['inTask'] === true, talk };
+    // answeredBy 도 나중에 생긴 칸: 아는 역할만
+    const by = o['answeredBy'];
+    const answeredBy = typeof by === 'string' && Object.hasOwn(ROLE_INFO, by) ? { answeredBy: by } : {};
+    return { id, request, status, stopReason: text(o['stopReason']), result: text(o['result']), toolsLine: text(o['toolsLine']), cast, queuedAt, endedAt: text(o['endedAt'], 100), thread: linked ? thread : null, inTask: linked && o['inTask'] === true, talk, ...answeredBy };
   }
 
   toEntity(): ChatHistory {

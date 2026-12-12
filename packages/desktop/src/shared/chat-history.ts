@@ -18,6 +18,8 @@ export interface HistoryEntry {
   readonly inTask: boolean;
   /** 팀 대화(팀원 말만, 작업 로그 줄은 빼고). 앱을 다시 켜도 넘김 장면이 남게. 예전 기록에는 없다 */
   readonly talk?: readonly TalkLine[];
+  /** 팀원 보고를 그대로 답으로 썼으면 그 팀원 역할(답 카드 얼굴). 팀장이 답했거나 예전 기록이면 없다 */
+  readonly answeredBy?: string;
 }
 
 /** 팀원 한 마디(역할 id 와 말) */
@@ -106,6 +108,7 @@ export class ChatHistory {
       endedAt: over ? job.endedAt : null,
       thread: job.thread,
       inTask: job.thread !== null && job.inTask,
+      ...(over && job.answeredBy !== undefined ? { answeredBy: job.answeredBy } : {}),
     };
   }
 }

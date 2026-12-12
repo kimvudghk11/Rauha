@@ -52,6 +52,14 @@ describe('채팅 기록 보관', () => {
     expect(keeper.restored().map((v) => [v.id, v.status, v.result])).toEqual([['a', 'done', '결과 a'], ['b', 'stopped', null]]);
   });
 
+  it('팀원 보고를 그대로 답으로 쓴 일은 다시 켜도 그 팀원이 답한 것으로 돌아온다(답 카드 얼굴이 팀장으로 바뀌지 않게)', async () => {
+    const first = await reopen();
+    await first.observe([view('a', { answeredBy: 'writer' }), view('b')]);
+    const keeper = await reopen();
+    expect(keeper.restored()[0]?.answeredBy).toBe('writer');
+    expect(keeper.restored()[1]).not.toHaveProperty('answeredBy');
+  });
+
   it('돌던 일은 다시 켜면 중단됨으로 돌아온다', async () => {
     const first = await reopen();
     await first.observe([view('a', { status: 'running', result: null, endedAt: null })]);

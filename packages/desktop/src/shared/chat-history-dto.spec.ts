@@ -27,6 +27,12 @@ describe('ChatHistoryDto', () => {
     expect(ChatHistoryDto.from({ jobs: [ok] }).toEntity().items[0]?.cast).toEqual(['intake']);
   });
 
+  it('답한 팀원(answeredBy)은 아는 역할일 때만 다시 읽고, 예전 파일·모르는 역할은 칸이 없다', () => {
+    expect(ChatHistoryDto.from({ jobs: [{ ...ok, answeredBy: 'writer' }] }).toEntity().items[0]?.answeredBy).toBe('writer');
+    expect(ChatHistoryDto.from({ jobs: [{ ...ok, answeredBy: 'nobody' }] }).toEntity().items[0]).not.toHaveProperty('answeredBy');
+    expect(ChatHistoryDto.from({ jobs: [ok] }).toEntity().items[0]).not.toHaveProperty('answeredBy');
+  });
+
   it('팀 대화(talk)를 다시 읽고, 모르는 역할·깨진 줄은 버리며, 예전 파일(talk 없음)은 빈 대화다', () => {
     const talk = [{ role: 'intake', message: '작업 중…' }, { role: 'tester', message: '테스트 쓰기' }, { role: 'nobody', message: 'x' }, { role: 'tester' }, 3];
     const again = ChatHistoryDto.from(ChatHistoryDto.fromEntity(ChatHistoryDto.from({ jobs: [{ ...ok, talk }] }).toEntity())).toEntity().items[0];

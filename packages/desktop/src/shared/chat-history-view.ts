@@ -23,5 +23,6 @@ export function restoredView(entry: RestoredEntry): JobView {
     notes: (entry.talk ?? []).map((t) => ({ role: t.role as MemberRole, roleName: ROLE_INFO[t.role as MemberRole].name, message: t.message, at: entry.queuedAt })),
     thread: entry.thread,
     inTask: entry.inTask,
+    ...(entry.answeredBy !== undefined && Object.hasOwn(ROLE_INFO, entry.answeredBy) ? { answeredBy: entry.answeredBy as MemberRole } : {}),
   };
 }

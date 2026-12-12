@@ -19,6 +19,7 @@ export function entryOfView(view: JobView): HistoryEntry {
     thread: view.thread,
     inTask: view.inTask,
     talk: view.notes.flatMap((n) => (n.role === null ? [] : [{ role: n.role, message: n.message }])),
+    ...(view.answeredBy !== undefined ? { answeredBy: view.answeredBy } : {}),
   };
 }
 
