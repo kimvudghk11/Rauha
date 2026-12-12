@@ -111,6 +111,11 @@ describe('팀원을 메인 채팅 Claude 의 서브에이전트로', () => {
     expect(crewBrief(['implementer'])).toContain('do not run them again');
   });
 
+  it('팀원도 파일은 Write·Edit 로 쓰고, 셸 heredoc 으로 여러 파일을 한 번에 쓰지 않는다', () => {
+    const agents = crewAgents([{ role: 'implementer', setting }], () => prompt);
+    expect(agents['implementer']!.prompt).toContain('Create and change files with Write and Edit');
+  });
+
   it('테스트 팀원은 요청된 동작과 그 경계값만 몇 개 쓴다(실측: 쿠폰 기능에 테스트 46개, 혼자 한 Claude 는 6개)', () => {
     const agents = crewAgents([{ role: 'tester', setting }], () => prompt);
     expect(agents['tester']!.prompt).toContain('only the tests the task needs');

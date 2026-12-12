@@ -14,4 +14,14 @@ describe('메인 채팅(지배인) 프롬프트', () => {
     expect(direct).toMatch(/finished (text|document|post)/i);
     expect(direct).toMatch(/as it is|verbatim|unchanged/i);
   });
+
+  it('파일은 Write·Edit 로 만들고 고친다: 셸 heredoc 으로 여러 파일을 한 번에 쓰다 깨지면 코드 전부를 두 번 쓴다(2026-12-12 실측: 주문 기능에서 2만 자를 두 번)', () => {
+    expect(direct).toContain('Create and change files with Write and Edit');
+    expect(direct).toMatch(/heredoc/);
+  });
+
+  it('긴 일에서 턴과 맥락을 아끼게 한다: 서로 기대지 않는 도구 호출은 한 번에, 테스트·빌드 출력은 끝부분만', () => {
+    expect(direct).toContain('in one turn');
+    expect(direct).toMatch(/tail/);
+  });
 });

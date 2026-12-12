@@ -33,6 +33,18 @@ describe('SecretPolicy', () => {
     expect(p.secretIn('yarn test', here)).toBeNull();
   });
 
+  it("따옴표 친 heredoc('EOF') 본문은 파일에 쓸 글이라 경로로 보지 않는다(실측: 코드 주석 끝 */ 를 비밀 파일로 막아 파일 12개를 Write 로 다시 썼다)", () => {
+    const none = { root: 'E:/work/app', secretFiles: [] };
+    const body = "cat > src/order.ts <<'EOF'\n/** 주문 */\nexport const total = (a: number, b: number) => a * b;\nEOF\ncat > src/line.ts <<\"END\"\n/* 줄 */ export {};\nEND\nnpm test";
+    expect(p.secretIn(body, none)).toBeNull();
+    expect(p.secretIn("cat > .env <<'EOF'\nKEY=1\nEOF", none)).toBe('.env');
+    expect(p.secretIn("cat <<'EOF' > x.txt\nhi\nEOF\ncat .env", none)).toBe('.env');
+  });
+
+  it('따옴표 없는 heredoc 본문은 $(...) 가 실행되므로 그대로 검사한다', () => {
+    expect(p.secretIn('cat > x.txt <<EOF\n$(cat .env)\nEOF', { root: 'E:/work/app', secretFiles: [] })).toBe('.env');
+  });
+
   it('와일드카드, 절대 경로, git show, 옵션 값으로 가리켜도 잡는다', () => {
     expect(p.secretIn('cat .env*', here)).toBe('.env*');
     expect(SecretPolicy.of(['secrets/**']).secretIn('cat E:\\work\\app\\secrets\\db.txt', here)).toBe('E:\\work\\app\\secrets\\db.txt');

@@ -13,6 +13,7 @@ const section = (text: string, tag: string): string => {
 
 const AS_SUBAGENT = `You were handed this task by the lead Claude in the user's session (rauha). Work only on what the task asks, inside the current working directory.
 Check the real state yourself: open files and run commands instead of guessing.
+Create and change files with Write and Edit, never through a shell heredoc. Make independent tool calls in one turn, and pipe test output through \`tail\`.
 When done, reply in plain text (not JSON): what you did or found first, then the evidence (file:line, command output) only as much as needed, and the files you changed. Keep it short.`;
 
 /** <rules> 전체가 rauha 팀 흐름(잠긴 테스트·작업 지시서·결과 칸)에 묶여 있어 서브에이전트에게 맞지 않는 역할 */

@@ -27,6 +27,27 @@ const EXAMPLE_SUFFIXES = ['.example', '.sample', '.template'];
 const WORD_BOUNDARY = /[\s"'|;&<>()`=]+/;
 const SEGMENT_BOUNDARY = /&&|\|\||[|;&\n]/;
 const WINDOWS_DRIVE = /^[a-zA-Z]:[\\/]/;
+/** 따옴표 친 heredoc(<<'EOF', <<"EOF", <<-'EOF'): 본문은 셸이 펼치지 않는 글이다 */
+const QUOTED_HEREDOC = /<<-?\s*(['"])([A-Za-z_][\w-]*)\1[^\n]*\n/g;
+
+/**
+ * 따옴표 친 heredoc 본문을 지운다. 본문은 파일에 쓸 글(코드 주석의 `*\/`, 곱셈 `*`)이라 경로로 보면 안 된다.
+ * 여는 줄(쓸 대상 파일)과 끝난 뒤의 명령은 그대로 남아 검사된다. 따옴표 없는 heredoc 은 $(...) 가 실행되므로 남긴다.
+ */
+function withoutQuotedHeredocBodies(command: string): string {
+  let out = '';
+  let from = 0;
+  for (const m of command.matchAll(QUOTED_HEREDOC)) {
+    if (m.index < from) continue;
+    const bodyStart = m.index + m[0].length;
+    const end = new RegExp(`^\\t*${m[2]}[ \\t]*$`, 'm');
+    const rest = command.slice(bodyStart);
+    const close = end.exec(rest);
+    out += command.slice(from, bodyStart);
+    from = close === null ? command.length : bodyStart + close.index;
+  }
+  return out + command.slice(from);
+}
 
 /** 내용을 폴더째 뒤지는 셸 검색. 비밀 파일이 있는 저장소에서는 막고 Grep 도구(가드가 지킨다)를 쓰게 한다. */
 const RECURSIVE_SEARCH: Readonly<Record<string, (args: readonly string[]) => string | null>> = {
@@ -114,7 +135,8 @@ export class SecretPolicy {
    * 파일 이름, 와일드카드, 절대 경로, `git show <ref>:<경로>`, `--옵션=<경로>`, 그리고
    * 비밀 파일이 있는 저장소에서 내용을 폴더째 뒤지는 검색(grep -r, rg, git grep …)을 잡는다.
    */
-  secretIn(command: string, ctx: SecretContext): string | null {
+  secretIn(raw: string, ctx: SecretContext): string | null {
+    const command = withoutQuotedHeredocBodies(raw);
     if (ctx.secretFiles.length > 0) {
       const search = this.recursiveSearch(command);
       if (search !== null) return search;
