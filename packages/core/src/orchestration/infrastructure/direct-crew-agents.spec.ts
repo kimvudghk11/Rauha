@@ -17,12 +17,25 @@ describe('팀원을 메인 채팅 Claude 의 서브에이전트로', () => {
   });
 
   it('역할 프롬프트에서 역할·전문성만 가져오고 TDD 단계·출력 형식은 뺀다', () => {
-    const p = crewAgents([{ role: 'tester', setting }], () => prompt)['tester']!.prompt;
-    expect(p).toContain('You are the tester.');
+    const p = crewAgents([{ role: 'debugger', setting }], () => prompt.replace('the tester', 'the debugger'))['debugger']!.prompt;
+    expect(p).toContain('You are the debugger.');
     expect(p).toContain('Senior QA.');
     expect(p).not.toContain('<steps>');
     expect(p).not.toContain('<output>');
     expect(p).toContain('plain text');
+  });
+
+  it('구현·테스트 팀원은 팀 흐름(TDD 단계·작업 지시서·잠긴 테스트) 대신 넘겨받은 일을 하는 역할 글을 받는다(없는 잠긴 테스트를 찾지 않게)', async () => {
+    const { PromptLibrary } = await import('./prompt-library.js');
+    const lib = await PromptLibrary.load(PromptLibrary.defaultDir());
+    const agents = crewAgents([{ role: 'implementer', setting }, { role: 'tester', setting }], (r) => lib.system(r));
+    for (const role of ['implementer', 'tester']) {
+      const p = agents[role]!.prompt;
+      expect(p).toMatch(new RegExp(`You are the ${role}`));
+      expect(p).toContain('the lead');
+      expect(p).not.toMatch(/work order|locked|TDD loop|Red step|Green step/i);
+      expect(p).toContain('senior');
+    }
   });
 
   it('사용자가 팀원에게 더한 지시를 그대로 붙인다', () => {

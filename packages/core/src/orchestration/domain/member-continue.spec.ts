@@ -15,6 +15,14 @@ describe('팀원 호출 이어 하기 — 한도에 닿아도 멈추지 않는�
     expect(MemberContinue.after({ endReason: 'success', hasOutput: false, done: 0 })?.prompt).toContain('형식');
   });
 
+  it('글로 답하는 호출(지배인)은 형식이 아니라 사용자에게 줄 답 글을 다시 쓰라고 부른다', () => {
+    const format = MemberContinue.after({ endReason: 'success', hasOutput: false, done: 0, answersInText: true });
+    expect(format?.kind).toBe('format-only');
+    expect(format?.prompt).toContain('답');
+    expect(format?.prompt).not.toContain('형식');
+    expect(MemberContinue.after({ endReason: 'error_max_turns', hasOutput: false, done: 0, answersInText: true })?.prompt).not.toContain('형식');
+  });
+
   it('결과가 있으면 다시 부르지 않는다', () => {
     expect(MemberContinue.after({ endReason: 'success', hasOutput: true, done: 0 })).toBeNull();
   });

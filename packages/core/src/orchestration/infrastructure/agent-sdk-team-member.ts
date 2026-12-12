@@ -104,6 +104,19 @@ export function systemPromptFor(role: MemberRole, text: string): string | { type
   return role === 'direct' ? { type: 'preset', preset: 'claude_code', append: text } : text;
 }
 
+/**
+ * 메인 채팅 Claude(direct)는 Claude Code 처럼 마지막 글을 그대로 답으로 쓴다. 칸이 answer 하나뿐이라 구조화 출력은
+ * 요청마다 그 도구를 부르는 턴 하나(맥락 전체를 다시 읽는다)와 JSON 이스케이프만 더했다(2026-12-12 실측: 간단한 질문 5턴 → 4턴).
+ */
+const answersInText = (role: MemberRole): boolean => role === 'direct';
+
+/** 결과 메시지에서 이 역할의 출력을 꺼낸다. 글로 답하는 역할은 { answer } 로 감싸 DirectAnswerDto 가 그대로 읽게 한다. */
+function outputOf(role: MemberRole, done: { readonly result?: string; readonly structured_output?: unknown }): unknown {
+  if (!answersInText(role)) return done.structured_output;
+  const text = done.result?.trim() ?? '';
+  return text === '' ? undefined : { answer: text };
+}
+
 /** 팀 설정에서 사용자가 이 팀원에게 더한 지시를 시스템 프롬프트 끝에 붙인다(없으면 그대로). */
 export function withTeamInstruction(system: string, extra: string | undefined): string {
   return extra === undefined || extra.trim() === '' ? system : `${system}\n\n<user-team-instruction>\n사용자가 이 팀원에게 더한 지시입니다.\n${extra.trim()}\n</user-team-instruction>`;
@@ -219,7 +232,7 @@ export class AgentSdkTeamMember implements TeamMemberPort {
         const done: SDKResultMessage = result;
         const failure = done.subtype === 'success' ? null : `${done.subtype}: ${done.errors.join(' / ')}`;
         if (failure !== null && accountBlock(failure) !== null) break;
-        const next = MemberContinue.after({ endReason: done.terminal_reason ?? done.subtype, hasOutput: done.subtype === 'success' && done.structured_output !== undefined, done: continued });
+        const next = MemberContinue.after({ endReason: done.terminal_reason ?? done.subtype, hasOutput: done.subtype === 'success' && outputOf(call.role, done) !== undefined, done: continued, answersInText: answersInText(call.role) });
         if (next === null) break;
         spent = addUsage(spent, toUsage(model, done));
         messages = query({ prompt: next.prompt, options: { ...this.sdkOptions(call, opened, db), resume: done.session_id } });
@@ -251,7 +264,8 @@ export class AgentSdkTeamMember implements TeamMemberPort {
       const error = `${result.subtype}: ${result.errors.join(' / ')}`;
       return { output: null, error, usage, fetched, blocked: accountBlock(error), partial, opened: [...openedPaths] };
     }
-    return { output: result.structured_output ?? null, error: result.structured_output === undefined ? '구조화 출력이 없습니다.' : null, usage, fetched, partial, opened: [...openedPaths], sessionId: result.session_id };
+    const output = outputOf(call.role, result);
+    return { output: output ?? null, error: output === undefined ? (answersInText(call.role) ? '답 글이 없습니다.' : '구조화 출력이 없습니다.') : null, usage, fetched, partial, opened: [...openedPaths], sessionId: result.session_id };
   }
 
   /** 다른 폴더도 읽거나 도구 묶음을 붙이는 호출은 띄울 때의 설정이 달라서 미리 띄운 프로세스를 쓰지 않는다. */
@@ -335,7 +349,7 @@ export class AgentSdkTeamMember implements TeamMemberPort {
       effort: call.setting.effort,
       maxTurns: call.setting.maxTurns,
       ...budgetOf(call),
-      outputFormat: { type: 'json_schema', schema: call.outputSchema },
+      ...(answersInText(call.role) ? {} : { outputFormat: { type: 'json_schema' as const, schema: call.outputSchema } }),
       hooks: {
         PreToolUse: [...(crew.length > 0 ? [{ matcher: 'Agent', hooks: [foregroundAgentHook] }] : []), { hooks: [createToolGuard({ root: this.options.cwd, role: call.role, ...readCapOf(call.role), ...(crew.length > 0 ? { subagentReadCap: crewReadCap } : {}), canWrite: call.canWrite, ask: this.options.ask, remembered: this.remembered, secrets: this.options.secrets, secretFiles: this.secretFilesOnce(), extraRoots: call.additionalDirectories ?? [], publishIntent: () => session.intent.current, connectors: kits.connectorNames, connectorIntent: () => session.connectorIntent.current,...(this.options.rules !== undefined ? { rules: this.options.rules } : {}) })] }],
         PostToolUse: [{ hooks: [session.fetchLog.hook, toolCountHook(session.tally), openedHook(session.opened)] }],

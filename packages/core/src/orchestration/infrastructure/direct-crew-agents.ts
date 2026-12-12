@@ -36,6 +36,15 @@ const WRITER_GATHER = `Gather facts cheaply before opening files: mcp__rauha__my
 const WRITER_AS_SUBAGENT = `For a blog post, retrospective or write-up of the user's own work: pick the few pieces of work that tell a story (problem, what was tried, the decision, the result), group commits by theme instead of listing them, use real names, dates and numbers from what you read, and mark anything the source does not say as "(직접 채우기)". Write it for readers of a developer blog (velog style) in the user's language. Save it as a Markdown file only if the user asked for a file; reply with the full post text either way.
 Long files are read only in part. To change an existing file use Edit; never rewrite a file with Write unless you have read all of it.`;
 
+/**
+ * 구현·테스트 팀원의 <role> 은 rauha 팀 흐름(TDD Red/Green 단계·작업 지시서·잠긴 테스트)을 전제로 한다.
+ * 서브에이전트에게는 그런 것이 없어서 없는 잠긴 테스트·지시서를 찾게 만들므로 넘겨받은 일을 하는 역할 글로 바꾼다.
+ */
+const SUBAGENT_ROLE: Partial<Record<MemberRole, string>> = {
+  implementer: `You are the implementer. You write or change production code for the task the lead hands you: the smallest change that does what was asked and fits the project's existing architecture. The user will read your change afterwards and must be able to explain it to a colleague, so a clear, conventional change beats a clever one.`,
+  tester: `You are the tester. You write or fix automated tests that pin down the behaviour the lead describes, run them and report the result. Assert what the user asked for, not whatever the current code happens to do; a test that fails for the right reason is a finding to report, not something to bend.`,
+};
+
 /** 테스트 팀원이 서브에이전트일 때: 요청된 동작만 몇 개(2026-12-12 실측: 쿠폰 기능에 46개를 써서 출력이 3배가 됐다) */
 const TESTER_AS_SUBAGENT = `Write only the tests the task needs: each requested rule and its natural edge values, one to three tests per rule, in the existing spec files' style. Do not repeat what existing tests already cover. Run them once and report the result line.`;
 
@@ -56,7 +65,7 @@ export function crewAgents(crew: readonly CrewCall[], promptOf: (role: MemberRol
     const text = promptOf(role);
     const rules = FLOW_BOUND_RULES.has(role) ? '' : subagentRules(section(text, 'rules'));
     const writer = role === 'writer' ? [rauhaReads.length > 0 ? WRITER_GATHER : '', WRITER_AS_SUBAGENT] : role === 'tester' ? [TESTER_AS_SUBAGENT] : [];
-    const parts = [section(text, 'role'), section(text, 'expertise'), rules === '' ? '' : `<rules>\n${rules}\n</rules>`, AS_SUBAGENT, ...writer].filter((p) => p !== '');
+    const parts = [SUBAGENT_ROLE[role] ?? section(text, 'role'), section(text, 'expertise'), rules === '' ? '' : `<rules>\n${rules}\n</rules>`, AS_SUBAGENT, ...writer].filter((p) => p !== '');
     const extra = setting.extraInstruction?.trim() ?? '';
     if (extra !== '') parts.push(`<user-team-instruction>\n사용자가 이 팀원에게 더한 지시입니다.\n${extra}\n</user-team-instruction>`);
     agents[role] = { description: mate.description, prompt: withUserRules(parts.join('\n\n')), model: MODEL_ID[setting.tier], effort: setting.effort, tools: [...setting.tools, ...rauhaReads], maxTurns: setting.maxTurns, background: false };
