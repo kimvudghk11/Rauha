@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { DirectCrew } from '../domain/direct-crew.js';
 import { realpath } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { isAbsolute, resolve, win32 } from 'node:path';
 import type { HookCallback } from '@anthropic-ai/claude-agent-sdk';
 import { relativeToRoot } from '../../shared/path-pattern.js';
@@ -8,7 +9,7 @@ import { InfraRiskDto, type InfraRisk } from '../application/dto/infra-risk.dto.
 import type { MemberRole } from '../application/dto/role-settings.dto.js';
 import type { SecretPolicy } from '../domain/secret-policy.js';
 import { GitPublishIntent } from '../domain/git-publish-intent.js';
-import { ToolRisk } from '../domain/tool-risk.js';
+import { ToolRisk, type ToolVerdict } from '../domain/tool-risk.js';
 import { shellWriteTargets } from '../domain/shell-writes.js';
 import { ConnectorTool, ConnectorWriteIntent } from '../domain/connector.js';
 
@@ -154,6 +155,8 @@ export function createToolGuard(options: ToolGuardOptions): HookCallback {
       }
     }
 
+    // 셸로 작업 폴더 밖에 쓰는 대상(임시 폴더·장치 제외). Write 는 폴더 밖이면 묻는데 셸은 그냥 지나갔다(2026-12-13 보안 점검)
+    let outsideWrite: string | null = null;
     // 셸로 파일을 쓰는 것도 같은 권한으로 막는다(실측: 테스트 팀원이 `cat >> src/cart.js` 로 구현 파일을 썼다)
     if ((input.tool_name === 'Bash' || input.tool_name === 'PowerShell') && typeof toolInput['command'] === 'string') {
       const command = toolInput['command'];
@@ -162,7 +165,13 @@ export function createToolGuard(options: ToolGuardOptions): HookCallback {
       const p = /^[A-Za-z]:[\\/]/.test(options.root) ? win32 : { resolve, isAbsolute };
       const base = cd === null ? options.root : p.resolve(options.root, cd[1] ?? cd[2] ?? cd[3] ?? '.');
       for (const target of shellWriteTargets(command)) {
+        // ~ 는 셸이 홈 폴더로 펼친다(작업 폴더 안의 "~" 폴더가 아니다)
+        if (/^~(?:[\\/]|$)/.test(target)) {
+          outsideWrite ??= target;
+          continue;
+        }
         const rel = relativeToRoot(options.root, p.isAbsolute(target) ? target : p.resolve(base, target));
+        if (rel === null && !isScratch(target)) outsideWrite ??= target;
         if (rel !== null && rel !== '' && !options.canWrite(rel)) {
           return decide('deny', `이 역할은 ${rel}을(를) 쓸 수 없습니다(잠긴 테스트이거나 업무 범위 밖, 또는 이 역할이 쓸 파일이 아님). 셸 리디렉션으로도 쓸 수 없습니다. 맡은 파일만 Write/Edit 로 고치세요.`);
         }
@@ -170,7 +179,8 @@ export function createToolGuard(options: ToolGuardOptions): HookCallback {
     }
 
     const connector = ConnectorTool.parse(input.tool_name, options.connectors ?? []);
-    const base = connector !== null ? connector.verdict(toolInput, options.connectorIntent?.() ?? ConnectorWriteIntent.none()) : ToolRisk.assess(input.tool_name, toolInput, options.root, options.publishIntent?.() ?? GitPublishIntent.none());
+    const assessed = connector !== null ? connector.verdict(toolInput, options.connectorIntent?.() ?? ConnectorWriteIntent.none()) : ToolRisk.assess(input.tool_name, toolInput, options.root, options.publishIntent?.() ?? GitPublishIntent.none());
+    const base: ToolVerdict = assessed.decision === 'allow' && outsideWrite !== null ? { decision: 'ask', reason: `작업 폴더 밖에 쓰기 (${outsideWrite})` } : assessed;
     if (base.decision === 'deny') return decide('deny', base.reason ?? '거절된 동작입니다.');
     const detail = typeof toolInput['command'] === 'string' ? toolInput['command'] : String(toolInput['file_path'] ?? input.tool_name);
     const rule = options.rules?.(input.tool_name, detail) ?? null;
@@ -218,6 +228,15 @@ export function linesWithin(content: string, chars: number): number | null {
     if (used > chars) return Math.max(20, i);
   }
   return null;
+}
+
+/** 셸이 작업 폴더 밖에 써도 묻지 않는 곳: 장치(/dev/null), OS 임시 폴더, 경로에 tmp·temp 폴더가 있는 곳(빌드·검사 출력) */
+function isScratch(target: string): boolean {
+  const path = target.replace(/\\/g, '/').toLowerCase();
+  if (path.startsWith('/dev/')) return true;
+  const temp = tmpdir().replace(/\\/g, '/').toLowerCase();
+  if (path === temp || path.startsWith(`${temp}/`)) return true;
+  return path.split('/').some((part) => part === 'tmp' || part === 'temp');
 }
 
 function capRead(cap: number | undefined, tool: string, toolInput: Record<string, unknown>) {
