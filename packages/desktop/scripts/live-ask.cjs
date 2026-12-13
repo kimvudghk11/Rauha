@@ -60,7 +60,12 @@ async function run(win) {
     for (const [i, prompt] of prompts.entries()) {
       const n = String(i + 1).padStart(2, '0');
       const before = new Set((await ev(`window.rauha.boardNow().then((b) => b.jobs.map((j) => j.id))`)));
-      await ev(`(() => { const t = document.querySelector('.composer textarea'); t.value = ${JSON.stringify(prompt)}; t.dispatchEvent(new Event('input')); t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true })); })()`);
+      // "!click 글" 줄은 입력 대신 그 글이 적힌 마지막 단추를 누른다(Go deeper·Retry 등). 눌러서 생긴 새 일을 똑같이 기다린다.
+      if (prompt.startsWith('!click ')) {
+        const label = prompt.slice(7).trim();
+        const clicked = await ev(`(() => { const b = [...document.querySelectorAll('.msgs button')].filter((x) => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled).pop(); b?.click(); return !!b; })()`);
+        log({ n, click: label, found: clicked });
+      } else await ev(`(() => { const t = document.querySelector('.composer textarea'); t.value = ${JSON.stringify(prompt)}; t.dispatchEvent(new Event('input')); t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true })); })()`);
       const started = Date.now();
       let job = null;
       let midShot = false;
