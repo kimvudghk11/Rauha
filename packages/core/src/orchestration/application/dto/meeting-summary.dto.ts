@@ -20,7 +20,7 @@ const LIST_MAX = 30;
 export const MEETING_SUMMARY_SCHEMA = {
   type: 'object',
   properties: {
-    title: { type: 'string', description: 'Short meeting title in the meeting language' },
+    title: { type: 'string', description: 'Short topic of the meeting in the meeting language, without words like "회의" or "meeting" (the app adds them)' },
     summary: { type: 'string', description: 'What was discussed, 3-6 short lines' },
     decisions: { type: 'array', items: { type: 'string' } },
     myTasks: {
