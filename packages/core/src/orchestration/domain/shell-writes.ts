@@ -62,13 +62,55 @@ export function shellWriteTargets(command: string): string[] {
     if (clean !== '' && !DEVNULL.test(clean) && !found.includes(clean)) found.push(clean);
   };
   // 리디렉션: => <= -> 같은 연산자는 빼고, 2>&1 같은 fd 복사도 뺀다
-  for (const m of masked.matchAll(/(?<![=<>\-!])(?:\d|&)?>>?(?![>&=])/g)) add(wordAt(original, m.index! + m[0].length));
-  for (const segment of masked.split(/[|;&\n]+/)) {
+  // >| 는 noclobber 를 무시하는 덮어쓰기
+  for (const m of masked.matchAll(/(?<![=<>\-!])(?:\d|&)?>>?\|?(?![>&=])/g)) add(wordAt(original, m.index! + m[0].length));
+  for (const segment of masked.split(/(?<!>)[|;&\n]+/)) {
     const start = masked.indexOf(segment);
     const w = words(original.slice(start, start + segment.length));
-    const cmd = (w[0] ?? '').toLowerCase();
+    const cmd = (w[0] ?? '').toLowerCase().split(/[\\/]/).pop() ?? '';
+    const plain = (skipValueOf: RegExp = /$^/): string[] => {
+      const out: string[] = [];
+      for (let i = 1; i < w.length; i++) {
+        const x = w[i]!;
+        if (skipValueOf.test(x)) i++;
+        else if (!x.startsWith('-')) out.push(x);
+      }
+      return out;
+    };
+    // bash -c "…" 의 안쪽 명령도 같은 규칙으로
+    if (/^(bash|sh|zsh)$/.test(cmd)) {
+      const at = w.indexOf('-c');
+      if (at >= 0 && w[at + 1] !== undefined) shellWriteTargets(w[at + 1]!).forEach(add);
+    }
+    // cp·mv·install: 마지막 인자가 받는 곳
+    if (/^(cp|mv|install)$/.test(cmd)) {
+      const args = plain(/^-(m|o|g|-mode|-owner|-group|S|-suffix)$/);
+      if (args.length >= 2) add(args[args.length - 1]!);
+    }
+    if (cmd === 'touch') plain(/^-(d|r|t|-date|-reference)$/).forEach(add);
+    if (cmd === 'truncate') plain(/^-(s|r|-size|-reference)$/).forEach(add);
+    if (cmd === 'dd') w.filter((x) => x.startsWith('of=')).forEach((x) => add(x.slice(3)));
+    if (cmd === 'curl' || cmd === 'wget') {
+      const flag = cmd === 'curl' ? /^(-o|--output)$/ : /^(-O|--output-document)$/;
+      w.forEach((x, i) => (flag.test(x) && w[i + 1] !== undefined ? add(w[i + 1]!) : undefined));
+      // curl -sLo FILE 처럼 붙인 짧은 옵션
+      if (cmd === 'curl') w.forEach((x, i) => (/^-[a-zA-Z]*o$/.test(x) && x !== '-o' && w[i + 1] !== undefined ? add(w[i + 1]!) : undefined));
+    }
+    if (/^(copy-item|move-item|cpi|mi|copy|move)$/.test(cmd)) {
+      const at = w.findIndex((x) => /^-destination$/i.test(x));
+      if (at >= 0 && w[at + 1] !== undefined) add(w[at + 1]!);
+      else {
+        const args = plain(/^-(path|literalpath|filter|include|exclude)$/i);
+        if (args.length >= 2) add(args[args.length - 1]!);
+      }
+    }
+    if (/^(new-item|ni)$/.test(cmd)) {
+      const at = w.findIndex((x) => /^-(path|name)$/i.test(x));
+      if (at >= 0 && w[at + 1] !== undefined) add(w[at + 1]!);
+      else plain(/^-(itemtype|type|value)$/i).slice(0, 1).forEach(add);
+    }
     if (cmd === 'tee') w.slice(1).filter((x) => !x.startsWith('-')).forEach(add);
-    if (cmd === 'sed' && w.some((x) => /^-i/.test(x) || x === '--in-place')) {
+    if (cmd === 'sed' && w.some((x) => /^-i/.test(x) || /^--in-place(=|$)/.test(x))) {
       // sed -i [-e] 'script' files… : 스크립트(첫 비옵션 또는 -e 다음) 뒤가 파일
       const rest = w.slice(1);
       const files: string[] = [];
@@ -91,10 +133,7 @@ export function shellWriteTargets(command: string): string[] {
     if (/^(set-content|add-content|out-file)$/.test(cmd)) {
       const at = w.findIndex((x) => /^-(path|filepath|literalpath)$/i.test(x));
       if (at >= 0 && w[at + 1] !== undefined) add(w[at + 1]!);
-      else {
-        const plain = w.slice(1).find((x) => !x.startsWith('-'));
-        if (plain !== undefined) add(plain);
-      }
+      else plain(/^-(value|encoding|inputobject|delimiter|stream|width)$/i).slice(0, 1).forEach(add);
     }
   }
   return found;
