@@ -162,6 +162,8 @@ export { RuleDraftDto, RULE_DRAFT_SCHEMA, type RuleDraft } from './orchestration
 export { draftRule } from './orchestration/infrastructure/agent-sdk-rule-parser.js';
 export { CommitDraftDto, commitDraftPrompt, COMMIT_DIFF_LIMIT, type CommitDraft } from './orchestration/application/dto/commit-draft.dto.js';
 export { draftCommit } from './orchestration/infrastructure/agent-sdk-commit-draft.js';
+export { MeetingSummaryDto, meetingSummaryPrompt, MEETING_TRANSCRIPT_LIMIT, type MeetingSummary } from './orchestration/application/dto/meeting-summary.dto.js';
+export { summarizeMeeting } from './orchestration/infrastructure/agent-sdk-meeting-summary.js';
 export { draftResume, RESUME_NOTE_LIMIT } from './orchestration/infrastructure/agent-sdk-resume-draft.js';
 export { COMPANIES, STAGES, STAMPS, CompanyVerdictDto, companyOf, HOLD_BAND, YEARS_GAP_MAX, type Company, type CompanyVerdict, type Recruiter, type Principle, type Stamp, type StageId } from './orchestration/application/dto/interview.dto.js';
 export { askInterviewer, evaluateCompany, researchMarket } from './orchestration/infrastructure/agent-sdk-interview.js';
