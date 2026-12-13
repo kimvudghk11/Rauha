@@ -130,4 +130,13 @@ describe('SecretPolicy 우회 시도', () => {
     expect(p.secretIn('git diff HEAD~1', here)).toBeNull();
     expect(p.secretIn('git log -n 3 --oneline', here)).toBeNull();
   });
+
+  it('거절 글: 폴더째 검색이 막힌 거면 "비밀 파일(grep -rlE)" 이 아니라 막힌 이유와 대신 쓸 검색을 알린다(2026-12-13 실측: 이 글을 보고 폴더가 없다고 결론 냈다)', () => {
+    const search = SecretPolicy.denial('grep -rlE');
+    expect(search).toContain('폴더째');
+    expect(search).toMatch(/Grep|search_repos/);
+    expect(search).not.toContain('비밀 파일(grep');
+    expect(SecretPolicy.denial('git grep')).toContain('폴더째');
+    expect(SecretPolicy.denial('.env')).toContain('비밀 파일(.env)');
+  });
 });

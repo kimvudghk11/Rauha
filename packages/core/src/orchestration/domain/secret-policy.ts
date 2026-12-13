@@ -117,6 +117,13 @@ export class SecretPolicy {
     private readonly base: string,
   ) {}
 
+  /** 막을 때 팀원에게 보일 글. 폴더째 검색(secretIn 의 검색 꼴)은 파일이 아니라 검색 방식이 막힌 것이라 대신 쓸 길을 알린다 */
+  static denial(hit: string): string {
+    const program = hit.split(' ')[0] ?? '';
+    if (hit === 'git grep' || program in RECURSIVE_SEARCH) return `이 저장소에는 비밀 파일이 있어서 폴더째 내용 검색(${hit})은 막아요. 파일이 없다는 뜻이 아니에요. Grep 도구나 mcp__rauha__search_repos(비밀 파일을 빼고 찾음)로 찾으세요.`;
+    return `비밀 파일(${hit})은 rauha 팀원이 읽거나 쓸 수 없습니다(.rauhaignore와 기본 목록). 그 값 없이 할 수 있는 방법을 쓰세요.`;
+  }
+
   static defaults(): SecretPolicy {
     return new SecretPolicy([], '');
   }

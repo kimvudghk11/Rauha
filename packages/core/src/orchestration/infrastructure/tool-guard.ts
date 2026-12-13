@@ -7,7 +7,7 @@ import type { HookCallback } from '@anthropic-ai/claude-agent-sdk';
 import { relativeToRoot } from '../../shared/path-pattern.js';
 import { InfraRiskDto, type InfraRisk } from '../application/dto/infra-risk.dto.js';
 import type { MemberRole } from '../application/dto/role-settings.dto.js';
-import type { SecretPolicy } from '../domain/secret-policy.js';
+import { SecretPolicy } from '../domain/secret-policy.js';
 import { GitPublishIntent } from '../domain/git-publish-intent.js';
 import { ToolRisk, type ToolVerdict } from '../domain/tool-risk.js';
 import { shellWriteTargets } from '../domain/shell-writes.js';
@@ -138,7 +138,7 @@ export function createToolGuard(options: ToolGuardOptions): HookCallback {
 
     const secret = await secretTouched(options, input.tool_name, toolInput);
     if (secret !== null) {
-      return decide('deny', `비밀 파일(${secret})은 rauha 팀원이 읽거나 쓸 수 없습니다(.rauhaignore와 기본 목록). 그 값 없이 할 수 있는 방법을 쓰세요.`);
+      return decide('deny', SecretPolicy.denial(secret));
     }
 
     if (WRITE_TOOLS.has(input.tool_name)) {
