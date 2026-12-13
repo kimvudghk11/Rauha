@@ -44,8 +44,79 @@ const deny = (reason: string): ToolVerdict => ({ decision: 'deny', reason });
 const WRAPPERS = new Set([
   'bash', 'sh', 'zsh', 'cmd', 'powershell', 'pwsh', 'env', 'xargs', 'nohup', 'time', 'npx', 'exec', 'eval',
   'timeout', 'command', 'builtin', 'nice', 'ionice', 'setsid', 'doas', 'stdbuf', 'watch', 'busybox', 'unbuffer',
-  'iex', 'invoke-expression', 'invoke-command', 'icm', 'start-process', 'start', 'call',
+  'iex', 'invoke-expression', 'invoke-command', 'icm', 'start-process', 'start', 'call', 'ssh',
 ]);
+
+/** 이 조각의 따옴표 글·heredoc 본문이 명령으로 실행되는가: 감싸는 프로그램(bash -c, sudo, ssh …)이나 git(-c alias.x='!…') 뒤 */
+function takesCode(segment: string): boolean {
+  const words = segment.trim().split(/\s+/).filter((w) => w !== '' && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(w));
+  if (words.length === 0) return false;
+  if (programName(words[0] as string) === 'git') return true;
+  return words.some((w) => WRAPPERS.has(programName(w)) || programName(w) === 'sudo');
+}
+
+/**
+ * 실행되지 않는 따옴표 글(grep "a|unlink", echo "…")과 heredoc 본문(cat > f <<EOF …)을 비운다: 그 안의 rm·sudo 를 명령으로 읽어
+ * 허락 카드를 띄우지 않게. 감싸는 셸의 인자, 큰따옴표 안 $( )·백틱, 따옴표 없는 heredoc 의 $( ), 셸로 넘기는 heredoc 은 그대로 둔다.
+ */
+function dropData(command: string): string {
+  let out = '';
+  let segment = '';
+  const pending: { readonly end: string; readonly code: boolean; readonly expands: boolean }[] = [];
+  let i = 0;
+  while (i < command.length) {
+    const c = command[i] as string;
+    if (c === '\\') {
+      out += command.slice(i, i + 2);
+      segment += command.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      let j = i + 1;
+      while (j < command.length && command[j] !== c) j += c === '"' && command[j] === '\\' ? 2 : 1;
+      const body = command.slice(i + 1, j);
+      // 프로그램 자리("rm" -rf, r'm')의 따옴표는 셸이 풀어 실행하므로 그대로 둔다
+      const before = segment.trim().split(/\s+/).filter((w) => w !== '' && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(w));
+      const program = before.length === 0 || (before.length === 1 && !/\s$/.test(segment));
+      const code = program || takesCode(segment) || (c === '"' && /\$\(|`/.test(body));
+      out += code ? command.slice(i, j + 1) : ' _ ';
+      segment += code ? body.replace(/\s+/g, '') : ' _ ';
+      i = j + 1;
+      continue;
+    }
+    const doc = c === '<' && command[i + 1] === '<' && command[i + 2] !== '<' ? /^<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(command.slice(i)) : null;
+    if (doc !== null) {
+      pending.push({ end: doc[2] as string, code: takesCode(segment), expands: doc[1] === '' });
+      out += ' ';
+      i += doc[0].length;
+      continue;
+    }
+    if (c === '\n' && pending.length > 0) {
+      out += '\n';
+      i += 1;
+      for (const p of pending.splice(0)) {
+        const lines: string[] = [];
+        while (i < command.length) {
+          const nl = command.indexOf('\n', i);
+          const line = command.slice(i, nl < 0 ? command.length : nl);
+          i = nl < 0 ? command.length : nl + 1;
+          if (line.trim() === p.end) break;
+          lines.push(line);
+        }
+        const body = lines.join('\n');
+        if (p.code || (p.expands && /\$\(|`/.test(body))) out += `${body}\n`;
+      }
+      segment = '';
+      continue;
+    }
+    if (/[;&|\n()`]/.test(c)) segment = '';
+    else segment += c;
+    out += c;
+    i += 1;
+  }
+  return out;
+}
 /** 값을 하나 받는 git 전역 옵션. 하위 명령을 찾을 때 그 값까지 건너뛴다. */
 const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--config-env']);
 
@@ -54,11 +125,11 @@ const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--na
  * 따옴표 안의 명령(`bash -c "git commit"`)도 같은 규칙으로 검사하기 위해서다.
  */
 function segments(command: string): string[][] {
-  return command
-    // 공백이 든 따옴표 경로의 git("C:\Program Files\Git\cmd\git.exe")는 공백을 붙여 한 단어로 읽는다
-    .replace(/"([^"]*[\\/]git(?:\.exe)?)"/gi, (_, path: string) => path.replace(/\s+/g, ''))
+  // 공백이 든 따옴표 경로의 git("C:\Program Files\Git\cmd\git.exe")는 공백을 붙여 한 단어로 읽는다(따옴표 글을 비우기 전에)
+  const gitPaths = command.replace(/"([^"]*[\\/]git(?:\.exe)?)"/gi, (_, path: string) => path.replace(/\s+/g, ''));
+  return dropData(gitPaths)
     .replace(/\$\(|[()`]/g, ' ; ')
-    .replace(/["']/g, ' ')
+    .replace(/["']/g, '')
     .split(/&&|\|\||;|\||&|\n/)
     .map((part) => part.trim().split(/\s+/).filter((word) => word !== ''))
     .map((words) => {
@@ -216,6 +287,13 @@ function assessSegment(words: readonly string[], intent: GitPublishIntent): Tool
   }
 
   if (program === 'git') {
+    // 셸 별칭(-c alias.x='!rm -rf y' x): 따옴표가 풀리면 값이 여러 단어로 흩어져 하위 명령을 잘못 찾으니, ! 뒤부터를 명령으로 본다
+    const shellAlias = args.findIndex((a) => /^alias\.[^=]+=!/i.test(a));
+    if (shellAlias >= 0) {
+      const first = (args[shellAlias] as string).replace(/^alias\.[^=]+=!/i, '');
+      const inner = [...(first === '' ? [] : [first]), ...args.slice(shellAlias + 1)];
+      return inner.length === 0 ? ALLOW : assessSegment(inner, intent);
+    }
     const sub = gitSubcommand(args);
     if (sub === undefined) return ALLOW;
     // 한 줄짜리 별칭(-c alias.p=push p, 또는 !명령)은 풀어서 다시 본다.

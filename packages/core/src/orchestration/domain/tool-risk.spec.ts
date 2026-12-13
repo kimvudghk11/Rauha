@@ -68,6 +68,34 @@ describe('ToolRisk', () => {
     }
   });
 
+  it('따옴표 안 글·heredoc 본문은 실행되는 자리가 아니면 명령으로 읽지 않는다(2026-12-13 실측: grep 패턴의 "unlink", 시험 데이터의 "sudo tee" 에 허락 카드가 떴다)', () => {
+    expect(bash('grep -nE "writeFile|rm\\(|unlink|cp\\(" api/*.ts db/*.ts | grep -v spec')).toBe('allow');
+    expect(bash("rg 'rm -rf|git push' src")).toBe('allow');
+    expect(bash('echo "삭제는 rm 으로; sudo 는 금지"')).toBe('allow');
+    expect(bash("cat > $D/t.mjs <<'EOF' 2>/dev/null || true\nconst c = ['echo x | sudo tee src/a.js', 'rm src/cart.js'];\nEOF\ncd $D && node t.mjs | tail -40")).toBe('allow');
+    expect(bash('cat > notes.md <<EOF\nrm -rf / 은 하지 마세요\nEOF')).toBe('allow');
+  });
+
+  it('실행되는 따옴표·heredoc 은 그대로 검사한다: 감싸는 셸·sudo·ssh 의 인자, 큰따옴표 안 $( )·백틱, 셸로 넘기는 heredoc', () => {
+    for (const command of [
+      'bash -c "rm -rf build"',
+      "sh -c 'unlink a.txt'",
+      'sudo sh -c "rm x"',
+      'ssh host "rm -rf /srv/app"',
+      'echo "$(rm -rf x)"',
+      'echo "`rm x`"',
+      "find . -name '*.log' -exec sh -c 'rm \"$1\"' _ {} \\;",
+      'bash <<EOF\nrm -rf build\nEOF',
+      'cat <<EOF\n$(rm -rf x)\nEOF',
+      "git -c alias.x='!rm -rf y' x",
+      'git commit -m "x"',
+      '"rm" -rf build',
+      "r'm' -rf build",
+      'npm test && "unlink" a.txt',
+    ]) expect(bash(command), command).toBe('ask');
+    expect(bash("git -c alias.x='!echo hi' x")).toBe('allow');
+  });
+
   it('파일 지우기는 묻는다', () => {
     for (const cmd of [
       'rm -rf dist',
