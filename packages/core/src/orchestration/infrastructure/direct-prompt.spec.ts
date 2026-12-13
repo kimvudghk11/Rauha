@@ -28,6 +28,12 @@ describe('메인 채팅(지배인) 프롬프트', () => {
     expect(direct).toMatch(/heredoc/);
   });
 
+  it('이 폴더에서 확인할 수 있는 건 열어서 확인하고, 안 본 목록·"한계" 칸을 답 끝에 붙이지 않게 한다(2026-12-13 실측: 열 수 있던 main.ts 를 "확인 못 함" 5줄로 남겼다)', () => {
+    expect(direct).toMatch(/open it and check it instead of listing it/i);
+    expect(direct).toMatch(/no "limits" or "unknowns" section/i);
+    expect(direct).toMatch(/one sentence/i);
+  });
+
   it('긴 일에서 턴과 맥락을 아끼게 한다: 서로 기대지 않는 도구 호출은 한 번에, 테스트·빌드 출력은 끝부분만', () => {
     expect(direct).toContain('in one turn');
     expect(direct).toMatch(/tail/);
