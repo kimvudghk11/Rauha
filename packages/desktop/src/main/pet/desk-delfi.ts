@@ -24,6 +24,8 @@ export interface DeskDelfiDeps {
   submit(text: string): { readonly id: string } | null;
   /** rauha 창 열기(작업이 있으면 그 작업으로) */
   openMain(jobId: string | null): void;
+  /** 화면 질문의 답으로 질문 창 다시 열기(화면 보고 묻기가 없으면 없음) */
+  openAsk?(jobId: string): void;
   log(text: string): void;
   /** 돌아다닐 화면(작업표시줄을 뺀 영역). 평소엔 주 모니터 */
   area(): { x: number; y: number; width: number; height: number };
@@ -50,6 +52,8 @@ export class DeskDelfi {
   private thinking = false;
   private lastView = '';
   private lastJob: string | null = null;
+  /** 마지막 일이 질문 창(화면 보고 묻기)에서 온 것인지: 끝나면 "답 나왔어요", 누르면 질문 창 */
+  private lastFromScreen = false;
   private readonly transcriber: LocalTranscriber;
   private readonly prefsFile: string;
   private readonly voiceFile: string;
@@ -101,7 +105,7 @@ export class DeskDelfi {
       });
     });
     ipc.on(PET_IPC.hover, (_e, on: unknown) => this.window?.setIgnoreMouseEvents(on !== true, { forward: true }));
-    ipc.on(PET_IPC.click, () => this.deps.openMain(this.lastJob));
+    ipc.on(PET_IPC.click, () => (this.lastFromScreen && this.lastJob !== null && this.deps.openAsk !== undefined ? this.deps.openAsk(this.lastJob) : this.deps.openMain(this.lastJob)));
     ipc.on(PET_IPC.menu, () => this.popupMenu());
     ipc.on(PET_IPC.micFailed, (_e, reason: unknown) => {
       this.deps.log(`마이크를 못 엶: ${String(reason)}`);
@@ -188,8 +192,18 @@ export class DeskDelfi {
     this.pet = busy ? this.pet.working(now) : this.pet.allDone(now);
     if (wasWorking && !busy) {
       const last = jobs.find((j) => j.id === this.lastJob);
-      this.say(last !== undefined && !last.done ? '일이 멈췄어요. 저를 눌러서 확인해 주세요.' : '다 했어요! 저를 누르면 결과를 보여 드릴게요.', 6000);
+      const stopped = last !== undefined && !last.done;
+      this.say(stopped ? '일이 멈췄어요. 저를 눌러서 확인해 주세요.' : this.lastFromScreen ? '답 나왔어요! 저를 누르면 다시 보여 드릴게요.' : '다 했어요! 저를 누르면 결과를 보여 드릴게요.', 6000);
     }
+    this.push();
+  }
+
+  /** 질문 창(화면 보고 묻기)에서 일을 맡겼다: 일 모드로, 말풍선은 띄우지 않는다(질문 창이 이미 보인다) */
+  askedFromScreen(jobId: string): void {
+    this.lastJob = jobId;
+    this.lastFromScreen = true;
+    if (this.pet === null) return;
+    this.pet = this.pet.working(Date.now());
     this.push();
   }
 
@@ -289,6 +303,7 @@ export class DeskDelfi {
       return;
     }
     this.lastJob = job.id;
+    this.lastFromScreen = false;
     if (this.pet !== null) this.pet = this.pet.working(now);
     this.say(`“${task.length > 40 ? `${task.slice(0, 40)}…` : task}” 맡을게요!`, 6000);
     this.push();

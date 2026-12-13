@@ -12,4 +12,4 @@ html, body { background: var(--card); overflow: hidden; }
 .ask-body:empty { display: none; }
 .ask-line { padding-top: 10px; color: var(--dim); display: flex; gap: 8px; align-items: center; }
 .ask-foot { display: flex; justify-content: flex-end; padding-top: 8px; }
-.ask a, .ask .link { color: var(--accentfg); cursor: pointer; background: none; border: none; padding: 0; font: inherit; }
+.ask-link { color: var(--accentfg); cursor: pointer; background: none; border: none; padding: 0; font: inherit; }

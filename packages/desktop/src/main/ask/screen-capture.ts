@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { desktopCapturer, screen, systemPreferences } from 'electron';
 import { MAX_IMAGE_BYTES } from '../../shared/image-attach.js';
 import { type CaptureOutcome, fitCapture } from '../../shared/screen-ask.js';
@@ -32,4 +33,10 @@ export async function captureCursorDisplay(): Promise<{ outcome: CaptureOutcome;
   } catch {
     return { outcome: { kind: 'failed' }, jpeg: null };
   }
+}
+
+/** 맥: 시스템 설정의 화면 기록 권한 칸을 연다(고정 주소만, 다른 OS 는 아무 일 없음) */
+export function openScreenPermissionSettings(): void {
+  if (process.platform !== 'darwin') return;
+  execFile('open', ['x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'], () => undefined);
 }

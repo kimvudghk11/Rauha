@@ -20,7 +20,7 @@ import { GithubWorkService, type RemoteWork } from './github/github-work-service
 import { accessSync, constants as fsConstants, existsSync, readdirSync, statSync } from 'node:fs';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, safeStorage, screen, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, safeStorage, screen, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
 import { trayView } from './platform/tray-menu.js';
 import { UnreadBadge } from '../shared/unread-badge.js';
 import { bitmapPixels, recolored, redDotBitmap, withNewBadge, withRedDot } from '../shared/red-dot.js';
@@ -61,7 +61,11 @@ import { WorkMode } from '../shared/work-mode.js';
 import { resolveMentions } from './team/mention-context.js';
 import { AttachmentStore, type StagedImages } from './team/attachment-store.js';
 import { StyleStore } from './style/style-store.js';
-import { ImageUploadDto } from '../shared/image-attach.js';
+import { ImageUploadDto, type ImageUpload } from '../shared/image-attach.js';
+import { AskPanel } from './ask/ask-panel.js';
+import { ScreenAsk } from './ask/screen-ask.js';
+import { captureCursorDisplay, openScreenPermissionSettings } from './ask/screen-capture.js';
+import { isAskChannel } from '../shared/ask-ipc.js';
 import { withAttachments } from '../shared/file-mention.js';
 import type { CodeFiles } from './code/code-files.js';
 import { teamWork, type TeamIo, type TeamSession } from './team/team-work.js';
@@ -143,11 +147,15 @@ const openSafe = async (url: string): Promise<void> => {
 let window: BrowserWindow | null = null;
 /** 바탕화면을 돌아다니는 델피(앱이 준비되면 만든다) */
 let deskDelfi: DeskDelfi | null = null;
+/** 단축키로 화면을 찍어 묻는 떠 있는 질문 창(앱이 준비되면 만든다) */
+let askPanel: AskPanel | null = null;
+let screenAsk: ScreenAsk | null = null;
 
 // 모든 IPC(handle·on)는 우리 창의 최상위 앱 화면에서 온 것만 받는다. 이 아래에서 등록하는 채널(다른 파일이 ipcMain 을 받아 등록하는 것 포함)이 모두 해당된다.
 // 'pet:' 통로는 바탕화면 델피 창에서 온 것만 받는다(그 창은 다른 통로를 쓸 수 없다).
 guardIpcMain(ipcMain, (event, channel) => {
   if (isPetChannel(channel)) return deskDelfi?.isSender(event) === true;
+  if (isAskChannel(channel)) return askPanel?.isSender(event) === true;
   const e = event as IpcMainInvokeEvent;
   const frame = e.senderFrame ?? null;
   return isTrustedSender({ fromWindow: window !== null && e.sender === window.webContents, frameUrl: frame?.url, isTopFrame: frame !== null && frame.parent === null }, window?.webContents.getURL() ?? '');
@@ -477,6 +485,7 @@ async function startRunner(): Promise<JobRunner> {
       window?.webContents.send(IPC.board, view);
       refreshTray(board.jobs);
       deskDelfi?.observe(board.jobs.map((j) => ({ id: j.id, over: j.isOver, done: j.status === 'done' })));
+      screenAsk?.boardChanged((id) => view.jobs.find((j) => j.id === id) ?? null);
       void chatHistoryReady.then(() => chatHistory.observe(view.jobs));
       for (const job of board.jobs) {
         if (!job.isOver) continue;
@@ -1232,6 +1241,7 @@ void app.whenReady().then(async () => {
     const before = { account: settings.account, folder: settings.workFolder };
     settings = updateSettings(settings, (typeof patch === 'object' && patch !== null ? patch : {}) as SettingsPatch);
     await settingsStore.save(settings);
+    screenAsk?.apply(settings.screenAsk);
     // work·personal 계정이나 작업 폴더가 바뀌면 그 계정의 한도를 바로 다시 읽는다(25초 주기를 기다리지 않는다)
     if (settings.account !== before.account || settings.workFolder !== before.folder) void usage.refresh('account-change');
     return settings;
@@ -1730,6 +1740,11 @@ void app.whenReady().then(async () => {
     // 이미지는 main이 다시 검사한다(형식·장수·크기). 하나라도 이상하면 일을 받지 않는다.
     const uploads = ImageUploadDto.from(images);
     if (typeof text !== 'string' || uploads === null) return null;
+    const job = await submitWithImages(text, uploads);
+    return job === null ? null : (boardView(runner.board, threads).jobs.find((j) => j.id === job.id) ?? null);
+  });
+  /** 채팅과 질문 창이 함께 쓰는 일 넣기: 이미지를 임시 폴더에 두고 일을 넣는다(못 받으면 이미지를 지우고 null) */
+  async function submitWithImages(text: string, uploads: readonly ImageUpload[]): Promise<{ id: string } | null> {
     // 폴더를 고르고 허락하기 전에는 일을 받지 않는다(엉뚱한 폴더에서 일하지 않게). 확인용 환경 변수가 있으면 건너뛴다.
     const staged = uploads.length === 0 || !submitReady() ? null : await attachments.stage(uploads).catch(() => null);
     if (uploads.length > 0 && staged === null) return null;
@@ -1741,8 +1756,9 @@ void app.whenReady().then(async () => {
     learnStyle(text);
     // 일이 시작되어 이미지를 읽기 전에(첫 await 전에) 같은 틱에 등록한다
     if (staged !== null) jobImages.set(job.id, staged);
-    return boardView(runner.board, threads).jobs.find((j) => j.id === job.id) ?? null;
-  });
+    return job;
+  }
+  startScreenAsk(submitWithImages);
   // 한도 풀리면 다시 맡기기: rauha 가 켜져 있는 동안만(앱을 끄면 예약도 사라진다). 30초마다 때가 됐는지 본다
   let limitRetries = LimitRetries.empty();
   const sendRetries = () => window?.webContents.send(IPC.retries, limitRetries.view());
@@ -1842,6 +1858,42 @@ void app.whenReady().then(async () => {
   startDeskDelfi();
 }).catch(reportStartupFailure);
 
+/**
+ * 화면 보고 묻기: 단축키 → 커서 모니터 한 장 → 떠 있는 질문 창 → 채팅과 같은 길로 일 → 답을 그 창에.
+ * 시험 실행(가짜 팀·자동 실행)에서는 RAUHA_SCREEN_ASK_TEST 가 있을 때만 단축키를 건다.
+ */
+function startScreenAsk(submit: (text: string, uploads: readonly ImageUpload[]) => Promise<{ id: string } | null>): void {
+  if (screenAsk !== null) return;
+  const panel = new AskPanel({ preload: join(__dirname, 'ask-preload.cjs'), page: join(__dirname, 'renderer', 'ask.html') });
+  askPanel = panel;
+  screenAsk = new ScreenAsk({
+    register: (acc, fire) => {
+      try {
+        return globalShortcut.register(acc, fire);
+      } catch {
+        return false;
+      }
+    },
+    unregister: (acc) => globalShortcut.unregister(acc),
+    capture: () => captureCursorDisplay(),
+    panel,
+    submit: (text, jpeg) => {
+      const uploads = jpeg === null ? [] : ImageUploadDto.from([jpeg]);
+      return uploads === null ? Promise.resolve(null) : submit(text, uploads);
+    },
+    refusal: () => (submitReady() ? null : 'Pick a work folder in rauha first.'),
+    openMain: (jobId) => showFromTray(jobId === null ? null : { job: jobId }),
+    openPermission: () => openScreenPermissionSettings(),
+    notify: (n) => {
+      if (Notification.isSupported()) new Notification({ title: n.title, body: n.body }).show();
+    },
+    askedFromScreen: (jobId) => deskDelfi?.askedFromScreen(jobId),
+  });
+  screenAsk.register(ipcMain);
+  if (!isAutomatedRun(process.env) || process.env['RAUHA_SCREEN_ASK_TEST'] !== undefined) screenAsk.apply(settings.screenAsk);
+  app.on('will-quit', () => globalShortcut.unregisterAll());
+}
+
 /** 바탕화면 델피: 시험 실행(가짜 팀)에서는 띄우지 않는다(RAUHA_DESK_DELFI=1 이면 띄운다) */
 function startDeskDelfi(): void {
   if (deskDelfi !== null || (isAutomatedRun(process.env) && process.env['RAUHA_DESK_DELFI'] !== '1')) return;
@@ -1852,6 +1904,7 @@ function startDeskDelfi(): void {
     modelDir: join(app.getPath('userData'), 'voice-models'),
     submit: (text) => submitJob(text),
     openMain: (jobId) => showFromTray(jobId === null ? null : { job: jobId }),
+    openAsk: (jobId) => screenAsk?.reopen(jobId, runnerRef === null ? null : (boardView(runnerRef.board, threads).jobs.find((j) => j.id === jobId) ?? null)),
     log: (text) => appLog.record('main', `[델피] ${text}`),
     changed: () => refreshTray(),
     // 확인용 실행(RAUHA_DISPLAY=2)은 그 모니터에서 돌아다닌다

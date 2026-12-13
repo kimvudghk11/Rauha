@@ -5,7 +5,7 @@ import { SCREEN_PERMISSION_HINT } from '../shared/screen-ask.js';
 import { el, isEnterKey } from './dom.js';
 import { renderMarkdown } from './markdown-view.js';
 
-/** 떠 있는 질문 창 화면. 글은 전부 textContent 로만 넣는다(innerHTML 없음). */
+/** 떠 있는 질문 창 화면. 글은 전부 textContent 로만 넣는다. */
 const ask = (window as unknown as { ask: AskBridge }).ask;
 const root = document.getElementById('ask') as HTMLElement;
 
@@ -24,7 +24,7 @@ let withShot = true;
 let view: AskView | null = null;
 
 const link = (label: string, go: () => void): HTMLElement => {
-  const b = el('button', 'link', label);
+  const b = el('button', 'ask-link', label);
   b.addEventListener('click', go);
   return b;
 };

@@ -46,3 +46,9 @@ describe('화면 보고 묻기 규칙', () => {
     expect(shortcutTakenNotice('Ctrl+Shift+Space').body).toMatch(/Ctrl\+Shift\+Space.*Settings/);
   });
 });
+
+describe('붙이지 않은 화면', () => {
+  it('다시 연 질문 창처럼 화면이 없으면 보내지 않는다', () => {
+    expect(AskDraft.start({ kind: 'none' }).sendsShot).toBe(false);
+  });
+});

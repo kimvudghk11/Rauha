@@ -37,8 +37,8 @@ export function fitCapture(width: number, height: number, maxSide = 1920): { wid
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
-/** 화면 찍기 결과: 찍음(작은 미리보기 data URL), 권한 없음(맥), 못 찍음 */
-export type CaptureOutcome = { readonly kind: 'ok'; readonly thumb: string } | { readonly kind: 'denied' } | { readonly kind: 'failed' };
+/** 화면 찍기 결과: 찍음(작은 미리보기 data URL), 권한 없음(맥), 못 찍음, 붙이지 않음(다시 연 질문 창) */
+export type CaptureOutcome = { readonly kind: 'ok'; readonly thumb: string } | { readonly kind: 'denied' } | { readonly kind: 'failed' } | { readonly kind: 'none' };
 
 /** 보내기 전 질문: 찍은 화면을 붙일지(✕ 로 뺄 수 있다). 값은 불변이다. */
 export class AskDraft {
