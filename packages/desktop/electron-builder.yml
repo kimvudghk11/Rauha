@@ -53,6 +53,10 @@ mac:
   extraResources:
     - from: ../../node_modules/@anthropic-ai/claude-agent-sdk-darwin-${arch}
       to: app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-darwin-${arch}
+  # 마이크("델피~" 듣기·회의 받아쓰기)와 컴퓨터 소리(회의 상대 목소리)를 쓸 때 macOS 가 보여 주는 설명. 없으면 macOS 가 접근을 막는다
+  extendInfo:
+    NSMicrophoneUsageDescription: rauha listens only when you turn on "Delfi" listening or start meeting notes. Audio is transcribed on this Mac and not saved.
+    NSAudioCaptureUsageDescription: rauha transcribes the other people in your meeting from your Mac's audio while meeting notes are on. Audio is not saved.
   hardenedRuntime: false
   gatekeeperAssess: false
   # 인증서 없이 ad-hoc 서명: identity를 "-"로 둔다(null이면 서명을 건너뛴다)
