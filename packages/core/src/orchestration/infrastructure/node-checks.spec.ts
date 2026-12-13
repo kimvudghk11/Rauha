@@ -42,11 +42,18 @@ describe('NodeProject', () => {
   });
 
   it('공백이 든 경로는 따옴표로 감싼다', () => {
-    const p = NodeProject.detect(['package-lock.json'], { devDependencies: { vitest: '^3' }, scripts: { test: 'vitest run' } });
+    const p = NodeProject.detect(['package-lock.json'], { devDependencies: { vitest: '^3' }, scripts: { test: 'vitest run' } }, 'win32');
     expect(p.testFilesCommand(['src/my feature.spec.ts'], 'C:/Users/John Smith/out.json')).toBe(
       'npx --no-install vitest run "src/my feature.spec.ts" --reporter=json "--outputFile=C:/Users/John Smith/out.json"',
     );
     expect(p.suiteTestsJsonCommand('C:/a b/o.json')).toBe('npm run test -- --reporter=json "--outputFile=C:/a b/o.json"');
+  });
+
+  it('맥·리눅스에서는 공백이 든 경로를 작은따옴표로 감싼다', () => {
+    const p = NodeProject.detect(['package-lock.json'], { devDependencies: { vitest: '^3' }, scripts: { test: 'vitest run' } }, 'darwin');
+    expect(p.testFilesCommand(['src/my feature.spec.ts'], '/Users/John Smith/out.json')).toBe(
+      "npx --no-install vitest run 'src/my feature.spec.ts' --reporter=json '--outputFile=/Users/John Smith/out.json'",
+    );
   });
 
   it('실패한 검사의 실제 메시지는 에러 줄을 먼저, 최대 12줄까지 남긴다', () => {
