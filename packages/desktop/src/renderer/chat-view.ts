@@ -733,7 +733,7 @@ export function buildChat(actions: ChatActions) {
   }
 
   /** 끝난 일의 결과는 메인(팀장)이 한 번 말해 준다. 팀원 보고를 그대로 답으로 썼으면 그 팀원이 말한다. 태스크 안에서 이어 물은 것의 결과도 Main 에 올린다 */
-  function report(job: JobView): void {
+  function report(job: JobView, restoring = false): void {
     if (reported.has(job.id)) return lateSessionLine(job);
     if (job.status !== 'done' && job.status !== 'stopped') return;
     reported.add(job.id);
@@ -790,7 +790,19 @@ export function buildChat(actions: ChatActions) {
     body.append(el('div', 'who', replyWho(leadName(), job.request)), card);
     m.append(av, body);
     msgs.appendChild(m);
-    toBottom();
+    if (restoring) toBottom();
+    else toAnswer(m);
+  }
+  /** 막 끝난 답으로: 길면 답의 시작이 위에, 짧으면 맨 아래. 위로 올려 읽던 중이면 그대로 둔다. */
+  function toAnswer(m: HTMLElement): void {
+    if (msgs.clientHeight === 0) return toBottom();
+    const top = m.getBoundingClientRect().top - msgs.getBoundingClientRect().top + msgs.scrollTop;
+    const to = scroll.answerTop({ top, size: m.offsetHeight, client: msgs.clientHeight, height: msgs.scrollHeight });
+    if (to !== null) {
+      msgs.scrollTop = to;
+      scroll.observe({ top: msgs.scrollTop, client: msgs.clientHeight, height: msgs.scrollHeight });
+    }
+    syncJump();
   }
 
   // ── 팀 방 ──
@@ -1383,7 +1395,7 @@ export function buildChat(actions: ChatActions) {
         jobs.set(job.id, job);
         addJob(job);
         updateCard(job);
-        report(job);
+        report(job, true);
       }
     },
     jobList: (): readonly JobView[] => [...jobs.values()],

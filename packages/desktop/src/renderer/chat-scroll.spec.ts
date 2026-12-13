@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ChatScroll } from './chat-scroll.js';
+import { ANSWER_GAP, ChatScroll } from './chat-scroll.js';
 
 describe('ChatScroll', () => {
   it('처음에는 맨 아래에 붙어 있다', () => {
@@ -32,5 +32,21 @@ describe('ChatScroll', () => {
 
   it('내용이 화면보다 짧으면 맨 아래 위치는 0이다', () => {
     expect(ChatScroll.start().restoreTop({ client: 500, height: 300 })).toBe(0);
+  });
+
+  it('새 답이 화면보다 길면 답의 시작이 위에 오게 한다(끝부분부터 보이지 않게)', () => {
+    const s = ChatScroll.start();
+    expect(s.answerTop({ top: 1200, size: 900, client: 600, height: 2100 })).toBe(1200 - ANSWER_GAP);
+  });
+
+  it('새 답이 화면 안에 들어오면 지금처럼 맨 아래로 간다', () => {
+    const s = ChatScroll.start();
+    expect(s.answerTop({ top: 1200, size: 300, client: 600, height: 1500 })).toBe(900);
+  });
+
+  it('위로 올려 읽고 있었으면 새 답이 와도 자리를 옮기지 않는다', () => {
+    const s = ChatScroll.start();
+    s.observe({ top: 200, client: 500, height: 1000 });
+    expect(s.answerTop({ top: 1000, size: 900, client: 500, height: 1900 })).toBeNull();
   });
 });
