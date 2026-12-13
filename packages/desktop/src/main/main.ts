@@ -1998,7 +1998,7 @@ function startMeeting(summarize: (transcript: string, pasted: boolean) => Promis
   };
   let wasRecording = false;
   let timer: NodeJS.Timeout | null = null;
-  const win = new MeetingWindow({ preload: join(__dirname, 'meeting-preload.cjs'), page: join(__dirname, 'renderer', 'meeting.html'), recording: () => meeting?.view.state === 'recording' });
+  const win = new MeetingWindow({ preload: join(__dirname, 'meeting-preload.cjs'), page: join(__dirname, 'renderer', 'meeting.html'), recording: () => meeting?.view.state === 'recording', listen: process.env['RAUHA_MEETING_TEST'] === undefined });
   meetingWindow = win;
   win.install();
   meeting = new MeetingService({

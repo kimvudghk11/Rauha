@@ -28,6 +28,18 @@ describe('받아쓴 회의 글', () => {
       { speaker: 'them', atMs: 9, text: '둘째' },
     ]);
   });
+  it('받아쓰기가 같은 말을 4번 넘게 되풀이하면(환각) 한 번만 남긴다', () => {
+    const t = MeetingTranscript.empty().add({ speaker: 'me', atMs: 0, text: `아 갔어 벌써? ${'와 '.repeat(300)}` });
+    expect(t.lines[0]!.text).toBe('아 갔어 벌써? 와');
+  });
+  it('짧은 구절이 되풀이되어도 한 번만 남긴다', () => {
+    const t = MeetingTranscript.empty().add({ speaker: 'them', atMs: 0, text: '좋아요. 감사합니다. 감사합니다. 감사합니다. 감사합니다. 감사합니다.' });
+    expect(t.lines[0]!.text).toBe('좋아요. 감사합니다.');
+  });
+  it('세 번까지의 되풀이는 그대로 둔다(진짜 말일 수 있다)', () => {
+    const t = MeetingTranscript.empty().add({ speaker: 'me', atMs: 0, text: '네 네 네 알겠습니다' });
+    expect(t.lines[0]!.text).toBe('네 네 네 알겠습니다');
+  });
   it('깨진 파일 줄은 건너뛴다', () => {
     const t = MeetingTranscript.fromFile('abc\n12\tme\t좋아요\n3\tthey\t틀림\n\n');
     expect(t.lines).toEqual([{ speaker: 'me', atMs: 12, text: '좋아요' }]);

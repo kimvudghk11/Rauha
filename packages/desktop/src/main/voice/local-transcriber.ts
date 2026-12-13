@@ -48,7 +48,9 @@ export class LocalTranscriber {
     this.pending += 1;
     const run = this.queue.then(async () => {
       const asr = await this.load();
-      const out = await asr(audio, { language: 'korean', task: 'transcribe' });
+      // Whisper 는 한 번에 30초만 본다: 더 긴 소리(회의 조각은 45초까지)는 겹쳐 나눠 받아쓴다
+      const long = audio.length > 16000 * 30 ? { chunk_length_s: 30, stride_length_s: 5 } : {};
+      const out = await asr(audio, { language: 'korean', task: 'transcribe', ...long });
       return (Array.isArray(out) ? out.map((o) => o.text).join(' ') : out.text).trim();
     });
     const settled = run.then(

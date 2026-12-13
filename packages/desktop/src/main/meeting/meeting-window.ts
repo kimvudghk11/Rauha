@@ -17,13 +17,13 @@ export class MeetingWindow {
   private last: MeetingView | null = null;
   private allowClose = false;
 
-  constructor(private readonly deps: { readonly preload: string; readonly page: string; readonly recording: () => boolean }) {}
+  constructor(private readonly deps: { readonly preload: string; readonly page: string; readonly recording: () => boolean; readonly listen: boolean }) {}
 
   /** 회의 창 세션: 알약 창이 받아쓰는 중일 때만 마이크·화면(소리) 권한을 주고, 화면 요청에는 컴퓨터 소리(loopback)를 붙인다 */
   install(): void {
     const s: Session = session.fromPartition(MEETING_PARTITION);
     const allowed = (wc: Electron.WebContents | null, permission: string): boolean =>
-      wc !== null && this.pill !== null && !this.pill.isDestroyed() && wc === this.pill.webContents && this.deps.recording() && (permission === 'media' || permission === 'display-capture');
+      wc !== null && this.pill !== null && !this.pill.isDestroyed() && wc === this.pill.webContents && this.deps.listen && this.deps.recording() && (permission === 'media' || permission === 'display-capture');
     s.setPermissionRequestHandler((wc, permission, done) => done(allowed(wc, permission)));
     s.setPermissionCheckHandler((wc, permission) => allowed(wc, permission));
     s.setDisplayMediaRequestHandler((request, callback) => {
@@ -113,7 +113,7 @@ export class MeetingWindow {
     w.webContents.on('did-finish-load', () => {
       if (this.last !== null) w.webContents.send(MEETING_IPC.view, this.last);
     });
-    void w.loadFile(this.deps.page, { query: { mode: 'pill' } });
+    void w.loadFile(this.deps.page, { query: { mode: 'pill', listen: this.deps.listen ? '1' : '0' } });
     this.pill = w;
     return w;
   }

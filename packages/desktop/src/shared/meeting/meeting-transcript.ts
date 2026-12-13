@@ -10,6 +10,31 @@ export interface MeetingLine {
 
 const LABEL: Record<Speaker, string> = { me: '나', them: '상대' };
 const flat = (s: string): string => s.replace(/\s+/g, ' ').trim();
+const MAX_REPEAT = 3;
+const MAX_PHRASE = 6;
+
+/** Whisper 가 잡음·침묵에서 같은 말을 끝없이 되풀이하는 환각: 4번 이상 잇달아 되풀이된 말(1~6 단어)은 한 번만 남긴다 */
+function collapseRepeats(text: string): string {
+  let words = text.split(' ');
+  for (let size = 1; size <= MAX_PHRASE; size += 1) {
+    const out: string[] = [];
+    let i = 0;
+    while (i < words.length) {
+      const phrase = words.slice(i, i + size).join(' ');
+      let times = 1;
+      while (i + (times + 1) * size <= words.length && words.slice(i + times * size, i + (times + 1) * size).join(' ') === phrase) times += 1;
+      if (times > MAX_REPEAT) {
+        out.push(...words.slice(i, i + size));
+        i += times * size;
+      } else {
+        out.push(words[i]!);
+        i += 1;
+      }
+    }
+    words = out;
+  }
+  return words.join(' ');
+}
 
 /** 받아쓴 회의 글. 두 갈래(나·상대)를 시간순으로 합친다. */
 export class MeetingTranscript {
@@ -41,7 +66,7 @@ export class MeetingTranscript {
   }
 
   add(line: MeetingLine): MeetingTranscript {
-    const text = flat(line.text);
+    const text = collapseRepeats(flat(line.text));
     if (text === '') return this;
     const next = [...this.lines, { speaker: line.speaker, atMs: line.atMs, text }];
     next.sort((a, b) => a.atMs - b.atMs);

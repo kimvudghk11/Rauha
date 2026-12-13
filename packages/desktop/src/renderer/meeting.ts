@@ -9,7 +9,10 @@ import { el } from './dom.js';
  */
 const meeting = (window as unknown as { meeting: MeetingBridge }).meeting;
 const root = document.getElementById('meeting') as HTMLElement;
-const mode = new URLSearchParams(location.search).get('mode') === 'paste' ? 'paste' : 'pill';
+const params = new URLSearchParams(location.search);
+const mode = params.get('mode') === 'paste' ? 'paste' : 'pill';
+/** 확인용 실행은 진짜 마이크·컴퓨터 소리를 열지 않는다(시험 소리를 main 이 직접 넣는다) */
+const listen = params.get('listen') !== '0';
 
 interface Tap {
   flush(): void;
@@ -100,7 +103,7 @@ function pill(): void {
     text.title = v.pill;
     dot.hidden = v.state !== 'recording';
     stop.hidden = v.state !== 'recording';
-    if (v.state === 'recording' && taps === null) void startCapture();
+    if (v.state === 'recording' && taps === null && listen) void startCapture();
     if (v.state !== 'recording' && taps !== null) stopCapture(false);
   });
 }
