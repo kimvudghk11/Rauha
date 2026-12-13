@@ -15,10 +15,21 @@ const DEFAULT_NAMES: readonly string[] = [
   '.npmrc',
   '.pypirc',
   'credentials.json',
+  // 홈 폴더의 계정 자격 증명(2026-12-13 보안 점검: 팀원 도구가 그냥 읽을 수 있었다). Claude 구독 토큰도 여기다.
+  '.credentials.json',
+  '.git-credentials',
+  '.netrc',
+  '_netrc',
+  '.pgpass',
+  // 폴더 이름으로도 맞으니 ~/.ssh 안 전부(config·known_hosts·키)
+  '.ssh',
 ];
 
+/** 이름만으로는 흔해서(credentials, hosts.yml, config.json) 알려진 폴더 아래일 때만 막는 경로 끝 */
+const DEFAULT_PATH_TAILS: readonly string[] = ['.aws/credentials', '.config/gh/hosts.yml', '.docker/config.json', '.kube/config'];
+
 /** glob 하나가 기본 비밀 파일을 겨누는지 볼 때 맞춰 보는 대표 이름 */
-const DEFAULT_SAMPLES: readonly string[] = ['.env', '.env.local', 'server.pem', 'server.key', 'cert.p12', 'cert.pfx', 'app.keystore', 'id_rsa', 'id_ed25519', '.npmrc', '.pypirc', 'credentials.json'];
+const DEFAULT_SAMPLES: readonly string[] = ['.env', '.env.local', 'server.pem', 'server.key', 'cert.p12', 'cert.pfx', 'app.keystore', 'id_rsa', 'id_ed25519', '.npmrc', '.pypirc', 'credentials.json', '.credentials.json', '.git-credentials', '.netrc'];
 
 /** 설정 방법을 알려 주는 예시 파일은 기본 목록에서 뺀다(`.env.example` 등). */
 const EXAMPLE_SUFFIXES = ['.example', '.sample', '.template'];
@@ -120,6 +131,7 @@ export class SecretPolicy {
     const name = path.split('/').pop() ?? path;
     const example = EXAMPLE_SUFFIXES.some((suffix) => name.endsWith(suffix));
     if (!example && DEFAULT_NAMES.some((glob) => ruleMatches({ kind: 'name', glob }, path))) return true;
+    if (DEFAULT_PATH_TAILS.some((tail) => path === tail || path.endsWith(`/${tail}`))) return true;
     const fromRoot = this.base === '' ? path : `${this.base}/${path}`;
     return this.rules.some((rule) => ruleMatches(rule, fromRoot));
   }

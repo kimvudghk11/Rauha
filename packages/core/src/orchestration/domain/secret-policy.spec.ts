@@ -8,6 +8,33 @@ describe('SecretPolicy', () => {
     for (const path of ['.env', 'apps/api/.env.production', 'certs/server.pem', 'keys/id_rsa', '.npmrc']) expect(p.isSecret(path)).toBe(true);
   });
 
+  it('홈 폴더의 계정 자격 증명 파일(Claude 구독 토큰·AWS·git·gh·ssh·docker·kube)도 막는다(2026-12-13 보안 점검: 목록에 없어 그냥 읽혔다)', () => {
+    for (const path of [
+      'C:/Users/me/.claude/.credentials.json',
+      '/Users/me/.aws/credentials',
+      '/home/me/.git-credentials',
+      '/home/me/.netrc',
+      'C:/Users/me/_netrc',
+      '/home/me/.pgpass',
+      '/Users/me/.config/gh/hosts.yml',
+      '/Users/me/.ssh/config',
+      'C:/Users/me/.ssh/known_hosts',
+      '/Users/me/.docker/config.json',
+      '/Users/me/.kube/config',
+    ])
+      expect(p.isSecret(path), path).toBe(true);
+  });
+
+  it('셸 명령으로 홈의 자격 증명 파일을 읽어도 막는다', () => {
+    const ctx = { root: '/work/app', secretFiles: [] };
+    expect(p.secretIn('cat ~/.aws/credentials', ctx)).toBe('~/.aws/credentials');
+    expect(p.secretIn('type C:\\Users\\me\\.claude\\.credentials.json', ctx)).not.toBeNull();
+  });
+
+  it('이름만 비슷한 프로젝트 파일은 막지 않는다(credentials 폴더, 다른 곳의 hosts.yml·config.json)', () => {
+    for (const path of ['src/credentials/form.ts', 'ansible/hosts.yml', 'config.json', 'docker/config.json', 'kube/config']) expect(p.isSecret(path), path).toBe(false);
+  });
+
   it('예시 파일은 비밀이 아니다', () => {
     for (const path of ['.env.example', 'config/.env.sample', '.env.template']) expect(p.isSecret(path)).toBe(false);
   });
