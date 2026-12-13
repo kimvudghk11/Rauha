@@ -60,7 +60,7 @@ export async function finishWorktree(repo: string, path: string, jobId: string, 
       await git(path, ['add', '-A']);
       const hasUser = (await git(repo, ['config', 'user.email']).catch(() => ({ stdout: '' }))).stdout.trim() !== '';
       const identity = hasUser ? [] : ['-c', 'user.name=rauha', '-c', 'user.email=rauha@localhost'];
-      await git(path, [...identity, 'commit', '-q', '-m', conv.commitSubject(message.replace(/s+/g, ' ').trim().slice(0, 60), message)]);
+      await git(path, [...identity, 'commit', '-q', '-m', conv.commitSubject(message.replace(/\s+/g, ' ').trim().slice(0, 60), message)]);
       kept = branch;
     }
   } catch {

@@ -52,6 +52,15 @@ describe('git worktree', () => {
     expect(r.git('worktree', 'list')).not.toContain('job1');
   });
 
+  it('작업 브랜치 커밋 제목은 요청 글자를 지우지 않고 공백만 하나로 줄인다(2026-12-13 실측: "docs/dev-setup" 이 "doc /dev- etup" 이 됐다)', async () => {
+    const r = repo();
+    const wt = join(r.base, 'wt', 'job3');
+    await addWorktree(r.root, wt);
+    writeFileSync(join(wt, 'a.ts'), 'three\n');
+    const branch = await finishWorktree(r.root, wt, 'job-3333-cccc', 'docs/dev-setup.md   만들기\nsss');
+    expect(r.git('log', '-1', '--format=%s', branch!).trim()).toContain('docs/dev-setup.md 만들기 sss');
+  });
+
   it('바뀐 게 없으면 브랜치를 남기지 않고 폴더만 지운다', async () => {
     const r = repo();
     const wt = join(r.base, 'wt', 'job2');
