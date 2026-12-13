@@ -750,7 +750,7 @@ export function buildChat(actions: ChatActions) {
     // 지식 없이 먼저 답한 깊은 답: 그 답 카드 안에 작게 알린다(알림·로그가 아니다)
     if (job.knowledgeMissing) card.appendChild(el('div', 'kn', 'Repo info is not read yet. It is loading in the background, so later questions will be more accurate.'));
     // 팀원이 찾아본 도구(Grep·Read 횟수): 폴더를 제대로 훑었는지 보이게 작게 한 줄. 쓴 도구가 없으면 줄이 없다.
-    if (job.toolsLine !== null) card.appendChild(el('div', 'kn', `Looked up: ${job.toolsLine}`));
+    if (job.toolsLine !== null) card.appendChild(el('div', 'kn', `Tools: ${job.toolsLine}`));
     // 팀원 보고를 그대로 답으로 썼으면 누가 썼는지(얼굴과 함께)
     if (job.answeredBy !== undefined && isRole(job.answeredBy)) card.appendChild(el('div', 'kn', `Answered by: ${nameOf(job.answeredBy)}`));
     // 이 일이 세션 한도를 얼마나 썼는지(시작·끝 사용률 차이). 끝난 뒤 한도를 다시 읽어야 알아서 보통 조금 늦게 온다.
