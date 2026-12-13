@@ -31,11 +31,13 @@ export class NodeProject {
     readonly packageManager: PackageManager,
     private readonly pkg: PackageJson,
     private readonly hasTsconfig: boolean,
+    /** 명령을 돌릴 셸의 따옴표 규칙(win32 는 cmd, 나머지는 POSIX sh) */
+    private readonly platform: NodeJS.Platform,
   ) {}
 
-  static detect(files: readonly string[], pkg: PackageJson): NodeProject {
+  static detect(files: readonly string[], pkg: PackageJson, platform: NodeJS.Platform = process.platform): NodeProject {
     const pm: PackageManager = files.includes('yarn.lock') ? 'yarn' : files.includes('pnpm-lock.yaml') ? 'pnpm' : 'npm';
-    return new NodeProject(pm, pkg, files.includes('tsconfig.json'));
+    return new NodeProject(pm, pkg, files.includes('tsconfig.json'), platform);
   }
 
   /** `src/a.ts(3,7): error TS2322` / `src/a.ts:3:7 - error TS2322` → `src/a.ts:TS2322` */
@@ -74,14 +76,14 @@ export class NodeProject {
     const base = this.suiteCommand('tests');
     if (base === null || !this.usesVitest()) return null;
     const sep = this.packageManager === 'npm' ? ' --' : '';
-    return `${base}${sep} --reporter=json ${shellQuote(`--outputFile=${outFile}`)}`;
+    return `${base}${sep} --reporter=json ${this.quote(`--outputFile=${outFile}`)}`;
   }
 
   /** 바뀐 소스 파일과 관련된 테스트만 돌리는 명령(vitest일 때만). 관련 테스트가 없어도 실패가 아니다. */
   relatedTestsCommand(files: readonly string[], outFile: string): string | null {
     if (!this.usesVitest()) return null;
-    const quoted = files.map(shellQuote).join(' ');
-    return `${this.exec()} vitest related ${quoted} --run --passWithNoTests --reporter=json ${shellQuote(`--outputFile=${outFile}`)}`;
+    const quoted = files.map((f) => this.quote(f)).join(' ');
+    return `${this.exec()} vitest related ${quoted} --run --passWithNoTests --reporter=json ${this.quote(`--outputFile=${outFile}`)}`;
   }
 
   /**
@@ -91,23 +93,27 @@ export class NodeProject {
   coverageCommand(files: readonly string[], dir: string): string | null {
     if (files.length === 0) return null;
     const deps = { ...this.pkg.dependencies, ...this.pkg.devDependencies };
-    const quoted = files.map(shellQuote).join(' ');
+    const quoted = files.map((f) => this.quote(f)).join(' ');
     if (this.usesVitest() && ('@vitest/coverage-v8' in deps || '@vitest/coverage-istanbul' in deps)) {
-      const include = files.map((f) => shellQuote(`--coverage.include=${f}`)).join(' ');
-      return `${this.exec()} vitest related ${quoted} --run --passWithNoTests --coverage.enabled --coverage.reporter=json ${shellQuote(`--coverage.reportsDirectory=${dir}`)} ${include}`;
+      const include = files.map((f) => this.quote(`--coverage.include=${f}`)).join(' ');
+      return `${this.exec()} vitest related ${quoted} --run --passWithNoTests --coverage.enabled --coverage.reporter=json ${this.quote(`--coverage.reportsDirectory=${dir}`)} ${include}`;
     }
     if ('jest' in deps || /\bjest\b/.test(this.pkg.scripts?.['test'] ?? '')) {
-      const collect = files.map((f) => shellQuote(`--collectCoverageFrom=${f}`)).join(' ');
-      return `${this.exec()} jest --findRelatedTests ${quoted} --passWithNoTests --coverage --coverageReporters=json ${shellQuote(`--coverageDirectory=${dir}`)} ${collect}`;
+      const collect = files.map((f) => this.quote(`--collectCoverageFrom=${f}`)).join(' ');
+      return `${this.exec()} jest --findRelatedTests ${quoted} --passWithNoTests --coverage --coverageReporters=json ${this.quote(`--coverageDirectory=${dir}`)} ${collect}`;
     }
     return null;
   }
 
   testFilesCommand(files: readonly string[], outFile: string): string {
-    const quoted = files.map(shellQuote).join(' ');
-    if (this.usesVitest()) return `${this.exec()} vitest run ${quoted} --reporter=json ${shellQuote(`--outputFile=${outFile}`)}`;
+    const quoted = files.map((f) => this.quote(f)).join(' ');
+    if (this.usesVitest()) return `${this.exec()} vitest run ${quoted} --reporter=json ${this.quote(`--outputFile=${outFile}`)}`;
     const sep = this.packageManager === 'npm' ? ' --' : '';
     return `${this.packageManager} run test${sep} ${quoted}`;
+  }
+
+  private quote(arg: string): string {
+    return shellQuote(arg, this.platform);
   }
 
   private exec(): string {
@@ -115,9 +121,14 @@ export class NodeProject {
   }
 }
 
-/** 공백·특수 문자가 든 인자만 큰따옴표로 감싼다(cmd.exe와 POSIX 셸 모두 받는 형태). */
-export function shellQuote(arg: string): string {
-  return /^[\w./:@=+,-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '\\"')}"`;
+/**
+ * 공백·특수 문자가 든 인자만 감싼다. cmd.exe(win32)는 큰따옴표, POSIX 셸은 작은따옴표.
+ * POSIX 큰따옴표 안에서는 $( )·백틱·$VAR 가 실행돼서, 팀원이 만든 파일 이름(src/$(curl …).ts)이 명령이 됐다(2026-12-13 보안 점검).
+ */
+export function shellQuote(arg: string, platform: NodeJS.Platform = process.platform): string {
+  if (/^[\w./:@=+,-]+$/.test(arg)) return arg;
+  if (platform === 'win32') return `"${arg.replace(/"/g, '\\"')}"`;
+  return `'${arg.replace(/'/g, `'\\''`)}'`;
 }
 
 /** 테스트 스크립트가 없거나(npm init 기본값 포함) 테스트 도구 실행 파일이 없을 때의 출력 */
