@@ -42,6 +42,7 @@ import { carryFiles } from './workspace/carry-files.js';
 import { ConversationResetDto, type ConversationResetResult } from '../shared/conversation-reset.js';
 import { RepoConversations } from './team/repo-conversations.js';
 import { WorktreeLedger } from './workspace/worktree-ledger.js';
+import { ReleaseWaits } from './workspace/stopped-holder.js';
 import { dispatchGit } from './git/git-dispatch.js';
 import { ghCliToken, GithubActionsClient } from './github/actions-client.js';
 import { followCi, pushedCommit, upstreamOf, type PushedCommit } from './github/ci-after-push.js';
@@ -256,6 +257,8 @@ const usage = new UsageService({
 
 /** 같은 레포를 동시에 고치는 일이 서로의 변경을 망치지 않게 자리를 나눠 주는 장부(두 번째 작업부터 worktree) */
 let ledger = WorktreeLedger.empty();
+/** 멈춘 작업이 원래 폴더를 놓을 때까지 새 일이 잠깐 기다리게 한다(멈춤 직후 보낸 일이 worktree 로 가지 않게) */
+const releaseWaits = ReleaseWaits.create();
 const worktreeRoot = (): string => join(app.getPath('userData'), 'worktrees');
 
 /** 작업 id → 그 작업이 일하는 레포 폴더(허락 화면의 diff·영향을 그 레포에서 계산한다) */
@@ -387,9 +390,12 @@ async function startRunner(): Promise<JobRunner> {
             // 저장소 맨 위가 아닌 폴더(여러 레포를 담은 상위 폴더, 홈 전체가 저장소인 PC)는 worktree·변경 기록·되돌리기를 하지 않는다:
             // 바깥 저장소(홈 전체)의 git 상태를 이 일의 변경으로 잡거나 되돌리지 않게
             const repoTop = await isRepoTop(root);
+            // 멈춤 직후 보낸 일: 멈춘 작업이 원래 폴더를 아직 놓지 않았으면 놓을 때까지(길어도 10초) 기다렸다가 원래 폴더를 쓴다
+            await releaseWaits.untilStoppedLeaves(ledger.originalHolder(root), (id) => runner.board.find(id)?.isOver ?? true, 10_000);
             const claim = ledger.claim(job.id, root, () => join(worktreeRoot(), `${basename(root)}-${job.id.slice(0, 8)}`), repoTop);
             ledger = claim.ledger;
-            const cwd = claim.place.kind === 'worktree' ? claim.place.path : root;
+            if (claim.place.kind === 'original') releaseWaits.hold(job.id);
+            const cwd =claim.place.kind === 'worktree' ? claim.place.path : root;
             jobRoots.set(job.id, cwd);
             trail.repo(job.id, basename(root));
             let before: Map<string, string> | null = null;
@@ -423,6 +429,7 @@ async function startRunner(): Promise<JobRunner> {
               await checkpoints.finishInPlace(job.id);
               const released = ledger.release(job.id);
               ledger = released.ledger;
+              releaseWaits.left(job.id);
               if (released.worktree !== null) {
                 const branch = await finishWorktree(root, released.worktree, job.id, job.request).catch(() => null);
                 await checkpoints.finishBranch(job.id, branch);

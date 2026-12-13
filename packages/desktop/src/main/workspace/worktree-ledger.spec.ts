@@ -49,6 +49,13 @@ describe('WorktreeLedger', () => {
     expect(first.ledger.claim('a', 'C:/w/app', path('다른')).place).toEqual({ kind: 'original' });
   });
 
+  it('레포의 원래 폴더를 지금 쓰는 작업을 알려 준다(멈춘 작업이 아직 놓지 않았는지 볼 때)', () => {
+    const l = WorktreeLedger.empty().claim('a', 'C:/w/app', path('x')).ledger.claim('b', 'C:/w/app', path('wt-b')).ledger;
+    expect(l.originalHolder('c:\\w\\app\\')).toBe('a');
+    expect(l.release('a').ledger.originalHolder('C:/w/app')).toBeNull();
+    expect(l.originalHolder('C:/w/web')).toBeNull();
+  });
+
   it('바꿔도 원래 장부는 그대로다', () => {
     const empty = WorktreeLedger.empty();
     empty.claim('a', 'C:/w/app', path('x'));

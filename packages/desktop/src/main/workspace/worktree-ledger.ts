@@ -48,6 +48,12 @@ export class WorktreeLedger {
     return [...this.holders.values()].filter((h) => key(h.repo) === key(repo) && h.worktree !== null).length;
   }
 
+  /** 그 레포의 원래 폴더를 지금 쓰는 작업 id. 없으면 null(멈춘 작업이 아직 자리를 놓지 않았는지 볼 때) */
+  originalHolder(repo: string): string | null {
+    for (const [jobId, h] of this.holders) if (key(h.repo) === key(repo) && h.worktree === null) return jobId;
+    return null;
+  }
+
   /** 그 작업의 레포(원래 폴더 경로). 모르면 null */
   repoOf(jobId: string): string | null {
     return this.holders.get(jobId)?.repo ?? null;
