@@ -151,6 +151,8 @@ export interface ComposeOptions {
   readonly addTodo?: (card: { readonly title: string; readonly note: string; readonly checklist: readonly string[] }) => Promise<string>;
   /** "투두 정리해줘"로 뽑은 할 일을 할 일 탭에 카드 하나(여럿이면 체크리스트)로 넣는다. 없으면 투두 요청도 평소처럼 라우터로 간다 */
   readonly addTodos?: (card: TodoCard) => Promise<void>;
+  /** 하루 기억: 스탠드업에 붙일 앱·창 기록과 회의 노트 글 */
+  readonly dayLog?: (since: string) => Promise<string>;
   /** 할 일 탭의 끝나지 않은 할 일(카드 제목·안 끝난 체크리스트 글) */
   readonly openTodos?: () => Promise<readonly string[]>;
   /** GitHub Actions 읽기(Actions 탭·CI 감시와 같은 클라이언트). 있으면 팀원이 ci_runs·ci_log 도구를 쓴다 */
@@ -355,6 +357,7 @@ export function composeSession(options: ComposeOptions, root: string, io: TeamIo
     // 할 일 파일 근거 확인: 작업 공간 폴더와 레포들 안만(비밀 파일 제외)
     readWorkspaceFile: workspaceFileReader([root, keyRoot, scope.workspaceRoot, ...scope.repos.map((r) => r.root)]),
     workLog: (since) => standupLog(workspaceRepos, since),
+    ...(options.dayLog !== undefined ? { dayLog: options.dayLog } : {}),
     // "모든 레포 체인지로그·커밋 봐줘": 모든 저장소의 최근 커밋·태그·CHANGELOG 를 rauha 가 먼저 모은다(모델 호출 없음)
     repoDigest: repoChanges,
     ...(options.openTodos !== undefined ? { openTodos: options.openTodos } : {}),

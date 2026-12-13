@@ -515,6 +515,32 @@ describe('ChatSession — 질문', () => {
     expect({ tier: call.tier, effort: call.effort, maxTurns: call.maxTurns }).toEqual({ tier: deep.tier, effort: deep.effort, maxTurns: deep.maxTurns });
   });
 
+  it('스탠드업 요청이면 git 사실 뒤에 하루 기억(앱·창 기록·회의 노트)을 붙인다', async () => {
+    const team = new FakeTeam({ router: [route('question', false, null, { depth: 'light' })], answerer: [() => ({ answer: '…', claims: [], asks: [], scope: [] })] });
+    const sinces: string[] = [];
+    const chat = ChatSession.start({ ...sessionDeps({ team }), workLog: async () => [], dayLog: async (since) => (sinces.push(since), '<day_log since="2026-10-23">\n■ Slack (40분)\n</day_log>') });
+    await chat.handle('스탠드업 정리해줘');
+    expect(sinces).toEqual(['2026-10-23']);
+    const msg = team.calls.find((c) => c.role === 'answerer')!.message;
+    expect(msg.indexOf('<work_log')).toBeLessThan(msg.indexOf('<day_log'));
+    expect(msg).toContain('■ Slack (40분)');
+  });
+
+  it('하루 기억이 실패해도 git 사실은 그대로 넣는다', async () => {
+    const team = new FakeTeam({ router: [route('question', false, null, { depth: 'light' })], answerer: [() => ({ answer: '…', claims: [], asks: [], scope: [] })] });
+    const chat = ChatSession.start({
+      ...sessionDeps({ team }),
+      workLog: async () => [{ name: 'shop-api', branch: null, dirty: 0, commits: [{ hash: 'a1b2c3d', at: '2026-10-23 18:02', subject: '환불' }] }],
+      dayLog: async () => {
+        throw new Error('disk');
+      },
+    });
+    await chat.handle('스탠드업 정리해줘');
+    const msg = team.calls.find((c) => c.role === 'answerer')!.message;
+    expect(msg).toContain('a1b2c3d');
+    expect(msg).not.toContain('<day_log');
+  });
+
   it('"투두 정리해줘"면 라우터 없이 사용자가 말한 것에서 할 일을 뽑아 넣고, 근거가 사용자 말에 없는 항목은 버린다', async () => {
     const team = new FakeTeam({
       router: [route('question')],

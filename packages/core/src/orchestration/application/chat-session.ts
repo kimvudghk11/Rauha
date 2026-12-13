@@ -113,6 +113,8 @@ export interface ChatSessionDeps {
   readonly workspaceRoot?: string | undefined;
   /** 스탠드업·퇴근 정리에 쓸 저장소별 내 커밋·브랜치·커밋 안 한 변경(since: YYYY-MM-DD). 없으면 답변 팀원이 직접 git 을 본다. */
   readonly workLog?: ((since: string) => Promise<readonly StandupRepo[]>) | undefined;
+  /** 하루 기억(데스크톱): 그 기간 앱·창 제목 기록과 회의 노트 글(없으면 빈 글). 스탠드업 git 사실 뒤에 붙는다 */
+  readonly dayLog?: ((since: string) => Promise<string>) | undefined;
   /** 분석 흐름(조사 → 방향 비교 → 설계·계획 → 승인하면 구현). 없으면 디버깅·위험 점검은 지금처럼 팀원 한 번 호출이다. */
   readonly analyst?: AnalysisPort | undefined;
   /** 설계 대화. 없거나 사용자와 주고받을 화면이 없으면 기능 요청도 바로 작업으로 진행한다. */
@@ -662,11 +664,14 @@ export class ChatSession {
   private async workLogBlock(input: string): Promise<string> {
     if (this.deps.workLog === undefined || !Standup.asks(input)) return '';
     const since = Standup.since(this.deps.today());
+    let git: string;
     try {
-      return Standup.block(since, await this.deps.workLog(since));
+      git = Standup.block(since, await this.deps.workLog(since));
     } catch {
       return '';
     }
+    const day = await (this.deps.dayLog?.(since) ?? Promise.resolve('')).catch(() => '');
+    return day === '' ? git : `${git}\n\n${day}`;
   }
 
   /**
