@@ -147,9 +147,10 @@ export function workspaceToolHandlers(facts: WorkspaceFacts, seen: (paths: reado
         const pattern = WorkspaceToolInput.pattern(a['pattern']);
         const glob = WorkspaceToolInput.glob(a['glob']);
         const repos = some(a['repos']);
-        const hits = await search(repos, pattern, { fixed: a['regex'] !== true, glob, limit: SEARCH_LIMIT + 1 });
+        const fixed = a['regex'] !== true;
+        const hits = await search(repos, pattern, { fixed, glob, limit: SEARCH_LIMIT + 1 });
         seen(repos.map((r) => r.root));
-        return WorkspaceText.hits(pattern, hits, repos.length, SEARCH_LIMIT);
+        return WorkspaceText.hits(pattern, hits, repos.length, SEARCH_LIMIT, { literal: fixed });
       });
   if (fileHistory !== undefined)
     handlers.file_history = (a) =>

@@ -41,12 +41,21 @@ export async function repoStatus(repos: readonly WorkspaceRepo[]): Promise<RepoS
   );
 }
 
+/** git pathspec 은 {a,b} 를 모른다: 첫 묶음을 펼쳐 여러 pathspec 으로 만든다(VS Code 포함 파일 칸처럼). 많아도 32개까지 */
+function expandBraces(glob: string): string[] {
+  const m = /\{([^{}]*,[^{}]*)\}/.exec(glob);
+  if (m === null) return [glob];
+  const head = glob.slice(0, m.index);
+  const tail = glob.slice(m.index + m[0].length);
+  return m[1]!.split(',').flatMap((part) => expandBraces(head + part + tail)).slice(0, 32);
+}
+
 /** git grep 으로 여러 저장소의 추적 파일을 찾는다. 비밀 파일 줄은 뺀다. 모두 합쳐 limit 줄까지만 모은다. */
 export async function searchRepos(repos: readonly WorkspaceRepo[], pattern: string, options: { readonly fixed: boolean; readonly glob: string | null; readonly limit: number }): Promise<SearchHit[]> {
   const found = await Promise.all(
     repos.map(async (repo) => {
       const secrets = loadSecretPolicy(repo.root);
-      const args = ['grep', '-n', '-I', '--no-color', '--full-name', options.fixed ? '-F' : '-E', '-e', pattern, '--', ...(options.glob !== null ? [options.glob] : [])];
+      const args = ['grep', '-n', '-I', '--no-color', '--full-name', options.fixed ? '-F' : '-E', '-e', pattern, '--', ...(options.glob !== null ? expandBraces(options.glob) : [])];
       const text = await out(repo.root, args);
       if (text === null) return [];
       const hits: SearchHit[] = [];

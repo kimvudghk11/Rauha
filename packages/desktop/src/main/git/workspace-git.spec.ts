@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -53,6 +53,16 @@ describe('작업 공간 git 읽기', () => {
     b.commit('x.ts', 'nothing\n', '처음');
     const hits = await searchRepos([{ name: 'a', root: a.root }, { name: 'b', root: b.root }], 'refund(', { fixed: true, glob: null, limit: 10 });
     expect(hits).toEqual([{ repo: 'a', path: 'pay.ts', line: 1, text: 'function refund() {}' }]);
+  });
+
+  it('검색 glob 의 {db,api} 묶음은 각각 찾는다(2026-12-13 실측: git 이 중괄호를 몰라 0줄로 끝났다)', async () => {
+    const a = repo();
+    for (const d of ['db', 'api', 'ui']) mkdirSync(join(a.root, 'src', d), { recursive: true });
+    a.commit('src/db/s.ts', 'addPath()\n', 'db');
+    a.commit('src/api/s.ts', 'addPath()\n', 'api');
+    a.commit('src/ui/s.ts', 'addPath()\n', 'ui');
+    const hits = await searchRepos([{ name: 'a', root: a.root }], 'addPath', { fixed: true, glob: 'src/{db,api}/*.ts', limit: 10 });
+    expect(hits.map((h) => h.path).sort()).toEqual(['src/api/s.ts', 'src/db/s.ts']);
   });
 
   it('파일 이력과 커밋 보기', async () => {

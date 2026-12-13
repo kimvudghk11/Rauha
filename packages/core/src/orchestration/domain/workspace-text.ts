@@ -111,8 +111,12 @@ export class WorkspaceText {
   }
 
   /** 검색 결과. limit 개만 보이고 넘친 수를 적는다 */
-  static hits(pattern: string, hits: readonly SearchHit[], searched: number, limit: number): string {
-    if (hits.length === 0) return `저장소 ${searched}개에서 "${pattern}"을(를) 찾지 못했어요.`;
+  static hits(pattern: string, hits: readonly SearchHit[], searched: number, limit: number, how: { readonly literal: boolean } = { literal: false }): string {
+    if (hits.length === 0) {
+      // 글자 그대로 찾았는데 a|b·\b·( ) 처럼 정규식으로 쓴 글이면, 못 찾은 이유를 같이 알린다(폴더가 막혔다고 오해하지 않게)
+      const looksRegex = how.literal && /\||\\[bdwsS(.]|\.\*|\(\?|\[[^\]]+\]/.test(pattern);
+      return `저장소 ${searched}개에서 "${pattern}"을(를) 찾지 못했어요.${looksRegex ? ' 글자 그대로 찾았어요. 정규식이면 regex: true 로 다시 찾으세요.' : ''}`;
+    }
     const shown = hits.slice(0, limit);
     const repos = [...new Set(hits.map((h) => h.repo))];
     const lines = shown.map((h) => `${h.repo}/${h.path}:${h.line}: ${h.text.trim().slice(0, HIT_TEXT)}`);

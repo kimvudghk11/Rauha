@@ -29,6 +29,12 @@ describe('작업 공간 도구 글', () => {
     expect(WorkspaceText.hits('zzz', [], 4, 100)).toBe('저장소 4개에서 "zzz"을(를) 찾지 못했어요.');
   });
 
+  it('검색: 글자 그대로 찾다 못 찾았는데 정규식처럼 보이면 regex: true 로 다시 찾으라고 알린다(2026-12-13 실측: "a|b" 를 글자 그대로 찾아 "못 찾음"만 받고 폴더가 막혔다고 오해했다)', () => {
+    expect(WorkspaceText.hits('addPath|runFolder', [], 1, 100, { literal: true })).toContain('regex: true');
+    expect(WorkspaceText.hits('addPath|runFolder', [], 1, 100, { literal: false })).not.toContain('regex: true');
+    expect(WorkspaceText.hits('addPath', [], 1, 100, { literal: true })).not.toContain('regex: true');
+  });
+
   it('CI: 저장소별 실행과, GitHub 이 아닌 저장소·로그인 없음을 적는다', () => {
     const text = WorkspaceText.ci([{ repo: 'shop', id: 7, workflow: 'ci', title: '결제', branch: 'main', sha: 'abcdef123', verdict: 'failure', startedAt: '2026-11-18 10:00', url: '' }], ['local-only'], false);
     expect(text).toContain('- ✗ failure #7 ci · main · abcdef1');
