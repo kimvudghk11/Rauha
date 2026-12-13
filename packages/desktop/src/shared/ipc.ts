@@ -30,7 +30,8 @@ import type { LoginView } from './claude-login.js';
 import type { AccountCheck } from './account-state.js';
 import type { DefaultRuleView, DefaultVariant, InfraRisk } from '@rauha/core/jobs';
 import type { ConversationResetResult } from './conversation-reset.js';
-import { ROLE_INFO, type Job, type JobBoard, type JobStatus, type MemberRole } from '@rauha/core/jobs';
+import { type Job, type JobBoard, type JobStatus, type MemberRole } from '@rauha/core/jobs';
+import { ROLE_LABEL } from './role-labels.js';
 
 /** main ↔ 화면 IPC 채널. 화면은 이 채널로만 main과 이야기한다. */
 export const IPC = {
@@ -450,7 +451,7 @@ export function leadRole(role: MemberRole | null): MemberRole | null {
 export function stepsOf(job: Job): readonly StepView[] {
   const labels: string[] = [];
   for (const note of job.notes) {
-    const stage = note.role === null ? null : ROLE_INFO[leadRole(note.role)].stage;
+    const stage = note.role === null ? null : ROLE_LABEL[leadRole(note.role)].stage;
     if (stage !== null && labels[labels.length - 1] !== stage && !labels.includes(stage)) labels.push(stage);
   }
   return labels.map((label, i) => ({ label, state: !job.isOver && i === labels.length - 1 ? 'now' : 'done' }));
@@ -479,7 +480,7 @@ export function jobView(job: Job, link: ThreadLink | null = null): JobView {
     queuedAt: job.queuedAt,
     endedAt: job.endedAt,
     role,
-    roleName: role === null ? null : ROLE_INFO[role].name,
+    roleName: role === null ? null : ROLE_LABEL[role].name,
     cast: castOf(job),
     steps: stepsOf(job),
     lastLine: job.lastNote?.message ?? null,
@@ -491,7 +492,7 @@ export function jobView(job: Job, link: ThreadLink | null = null): JobView {
     notes: job.notes.map((n) => {
       const r = leadRole(n.role);
       const fromLead = byLead && n.role !== null && n.role !== 'direct';
-      return { role: r, roleName: r === null ? null : ROLE_INFO[r].name, message: n.message, at: n.at, ...(fromLead ? { fromLead } : {}) };
+      return { role: r, roleName: r === null ? null : ROLE_LABEL[r].name, message: n.message, at: n.at, ...(fromLead ? { fromLead } : {}) };
     }),
     thread: link?.root ?? null,
     inTask: link?.inTask ?? false,

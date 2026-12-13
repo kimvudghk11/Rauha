@@ -1,4 +1,5 @@
 import { ROLE_INFO, type MemberRole } from '@rauha/core/jobs';
+import { ROLE_LABEL } from './role-labels.js';
 import type { RestoredEntry } from './chat-history.js';
 import type { JobView } from './ipc.js';
 
@@ -20,7 +21,7 @@ export function restoredView(entry: RestoredEntry): JobView {
     canGoDeeper: false,
     knowledgeMissing: false,
     toolsLine: entry.toolsLine,
-    notes: (entry.talk ?? []).map((t) => ({ role: t.role as MemberRole, roleName: ROLE_INFO[t.role as MemberRole].name, message: t.message, at: entry.queuedAt })),
+    notes: (entry.talk ?? []).map((t) => ({ role: t.role as MemberRole, roleName: ROLE_LABEL[t.role as MemberRole].name, message: t.message, at: entry.queuedAt })),
     thread: entry.thread,
     inTask: entry.inTask,
     ...(entry.answeredBy !== undefined && Object.hasOwn(ROLE_INFO, entry.answeredBy) ? { answeredBy: entry.answeredBy as MemberRole } : {}),

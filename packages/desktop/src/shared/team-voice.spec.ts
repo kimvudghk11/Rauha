@@ -185,7 +185,7 @@ describe('메인 채팅 Claude 진행 줄', () => {
       { role: null, roleName: null, message: '작업 중…' },
     ]);
     expect(notes.map((n) => n.role)).toEqual(['intake', 'tester', null]);
-    expect(notes[0]!.roleName).toBe('팀장');
+    expect(notes[0]!.roleName).toBe('Lead');
     expect(teamChat(notes).length).toBe(2);
   });
 });

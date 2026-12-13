@@ -1,6 +1,6 @@
 import type { PermissionAnswer } from '@rauha/core';
 import { leadRole } from '../../shared/ipc.js';
-import { ROLE_INFO } from '@rauha/core/jobs';
+import { ROLE_LABEL } from '../../shared/role-labels.js';
 import { summarizeRequest } from '../../shared/approval-summary.js';
 import { ASK_CUSTOM_LIMIT, ASK_REASON_LIMIT, type AskView } from '../../shared/ask-card.js';
 import type { ApprovalChoice, ApprovalView } from '../../shared/ipc.js';
@@ -74,7 +74,7 @@ export function approvalView(p: PendingApproval, protectedBranches?: readonly st
     jobId: p.jobId,
     // 메인 Claude(direct)가 묻는 허락은 지배인(팀장)이 묻는 것으로 보인다
     role: leadRole(p.request.role),
-    roleName: ROLE_INFO[leadRole(p.request.role)].name,
+    roleName: ROLE_LABEL[leadRole(p.request.role)].name,
     tool: p.request.tool,
     detail: p.request.detail,
     reason: p.request.reason,

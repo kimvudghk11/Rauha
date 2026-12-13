@@ -3,6 +3,8 @@
  * 역할 성격·컨셉(스킨) 분위기는 앞뒤 말투로만 입힌다. 없던 일을 지어내지 않는다.
  * 작업(seed)마다 고르는 말이 달라지고, 같은 작업·같은 입력이면 늘 같은 말이다(다시 그려도 그대로).
  */
+import { ROLE_LABEL } from './role-labels.js';
+
 type Say = (m: string) => string;
 
 /** 역할 무리: 넘겨받는 말(반응)을 고를 때 쓴다 */
@@ -235,5 +237,5 @@ export function teamChat(notes: readonly NoteLike[], max = 14, options: VoiceOpt
  * 그 진행 줄을 팀장 줄로 바꿔 그려야 팀원에게 넘기는 장면이 이어진다.
  */
 export function asLead<T extends NoteLike>(notes: readonly T[]): T[] {
-  return notes.map((n) => (n.role === 'direct' ? { ...n, role: 'intake', roleName: '팀장' } : n));
+  return notes.map((n) => (n.role === 'direct' ? { ...n, role: 'intake', roleName: ROLE_LABEL.intake.name } : n));
 }

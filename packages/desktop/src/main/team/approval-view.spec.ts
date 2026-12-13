@@ -20,7 +20,7 @@ describe('answerFor', () => {
 describe('approvalView', () => {
   it('요청에 정리와 원본 명령을 함께 담고 팀원 이름을 붙인다', () => {
     const view = approvalView({ id: 'p1', jobId: 'j1', at: '2026-11-08T00:00:00.000Z', request: { role: 'implementer', tool: 'Bash', detail: 'git push origin main', reason: '푸시' }, ask: null });
-    expect(view.roleName).toBe('구현 팀원');
+    expect(view.roleName).toBe('Implementer');
     expect(view.detail).toBe('git push origin main');
     expect(view.summary.protectedBranch).toBe('main');
   });
@@ -28,7 +28,7 @@ describe('approvalView', () => {
   it('메인 Claude 가 묻는 허락은 지배인(팀장)이 묻는 것으로 보인다', () => {
     const view = approvalView({ id: 'p2', jobId: 'j1', at: '2026-11-08T00:00:00.000Z', request: { role: 'direct', tool: 'Write', detail: '../notes.txt', reason: '작업 폴더 밖' }, ask: null });
     expect(view.role).toBe('intake');
-    expect(view.roleName).toBe('팀장');
+    expect(view.roleName).toBe('Lead');
   });
 });
 

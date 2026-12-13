@@ -44,7 +44,7 @@ describe('jobView', () => {
   it('지금 일하는 팀원과 마지막 한 줄을 알린다', () => {
     const view = jobView(job().start().noted('tester', '재현 테스트 작성', AT).noted(null, '파일 3개 읽음', AT));
     expect(view.role).toBe('tester');
-    expect(view.roleName).toBe('테스트 팀원');
+    expect(view.roleName).toBe('Tester');
     expect(view.lastLine).toBe('파일 3개 읽음');
   });
 
@@ -58,7 +58,7 @@ describe('jobView', () => {
     const view = jobView(j);
     expect(view.cast).toEqual(['intake', 'tester']);
     expect(view.role).toBe('intake');
-    expect(view.roleName).toBe('팀장');
+    expect(view.roleName).toBe('Lead');
     expect(view.notes.map((n) => n.role)).toEqual(['intake', 'tester', null, 'intake']);
   });
 
@@ -95,7 +95,7 @@ describe('jobView 더 깊게', () => {
 describe('stepsOf', () => {
   it('나온 단계를 순서대로 쓰고 지금 단계만 now로 표시한다', () => {
     const j = job().start().noted('tester', 'a', AT).noted('implementer', 'b', AT);
-    expect(stepsOf(j)).toEqual([{ label: '테스트', state: 'done' }, { label: '구현', state: 'now' }]);
+    expect(stepsOf(j)).toEqual([{ label: 'Test', state: 'done' }, { label: 'Build', state: 'now' }]);
   });
 
   it('단계가 없는 역할(라우터·답변)은 막대에 넣지 않는다', () => {
@@ -103,14 +103,14 @@ describe('stepsOf', () => {
   });
 
   it('역할에 맞는 단계만 보인다: git 일은 "커밋·PR"만, 문서·운영 일에는 테스트·구현이 없다', () => {
-    expect(stepsOf(job().start().noted('router', 'a', AT).noted('publisher', 'b', AT)).map((s) => s.label)).toEqual(['커밋·PR']);
-    expect(stepsOf(job().start().noted('router', 'a', AT).noted('writer', 'b', AT)).map((s) => s.label)).toEqual(['문서']);
-    expect(stepsOf(job().start().noted('router', 'a', AT).noted('operator', 'b', AT)).map((s) => s.label)).toEqual(['운영']);
+    expect(stepsOf(job().start().noted('router', 'a', AT).noted('publisher', 'b', AT)).map((s) => s.label)).toEqual(['Commit · PR']);
+    expect(stepsOf(job().start().noted('router', 'a', AT).noted('writer', 'b', AT)).map((s) => s.label)).toEqual(['Docs']);
+    expect(stepsOf(job().start().noted('router', 'a', AT).noted('operator', 'b', AT)).map((s) => s.label)).toEqual(['Ops']);
   });
 
   it('코드 작업 뒤 커밋까지 시키면 리뷰 다음에 "커밋·PR" 단계가 붙는다', () => {
     const j = job().start().noted('intake', 'a', AT).noted('tester', 'b', AT).noted('implementer', 'c', AT).noted('reviewer', 'd', AT).noted('publisher', 'e', AT);
-    expect(stepsOf(j).map((s) => s.label)).toEqual(['접수', '테스트', '구현', '리뷰', '커밋·PR']);
+    expect(stepsOf(j).map((s) => s.label)).toEqual(['Intake', 'Test', 'Build', 'Review', 'Commit · PR']);
   });
 
   it('끝난 작업은 모든 단계가 done이다', () => {

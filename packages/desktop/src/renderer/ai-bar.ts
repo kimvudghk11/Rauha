@@ -44,10 +44,10 @@ export function buildAiBar(deps: AiBarDeps, onPick: (t: ChatTarget) => void) {
   let note = '';
   let busy = false;
 
-  const state = (t: ChatTarget): { tone: 'ok' | 'warn' | 'off' | 'wait'; text: string; who: string } => {
+  const state = (t: ChatTarget): { tone: 'ok' | 'warn' | 'off' | 'wait'; text: string; who: string; why?: string } => {
     if (t === 'team') {
       if (claude === null) return { tone: 'wait', text: 'Checking…', who: '' };
-      return claude.state.kind === 'signed-in' ? { tone: 'ok', text: 'Signed in', who: claude.state.who } : claude.state.kind === 'signed-out' ? { tone: 'warn', text: 'Signed out', who: '' } : { tone: 'off', text: 'Unknown', who: '' };
+      return claude.state.kind === 'signed-in' ? { tone: 'ok', text: 'Signed in', who: claude.state.who } : claude.state.kind === 'signed-out' ? { tone: 'warn', text: 'Signed out', who: '' } : { tone: 'off', text: 'Unknown', who: '', why: claude.state.reason };
     }
     const s = others.find((x) => x.id === t);
     if (s === undefined) return { tone: 'wait', text: 'Checking…', who: '' };
@@ -100,7 +100,7 @@ export function buildAiBar(deps: AiBarDeps, onPick: (t: ChatTarget) => void) {
       const b = el('button', `ai-chip${t === target ? ' on' : ''}`);
       b.type = 'button';
       b.setAttribute('aria-pressed', String(t === target));
-      b.title = `${LABEL(t)} · ${s.text}${s.who === '' ? '' : ` · ${s.who}`}`;
+      b.title = `${LABEL(t)} · ${s.text}${s.who === '' ? '' : ` · ${s.who}`}${s.why === undefined ? '' : ` · ${s.why}`}`;
       b.append(logoOf(t), el('span', undefined, LABEL(t)), el('span', `ai-dot ${s.tone}`));
       b.addEventListener('click', () => {
         target = t;
@@ -118,7 +118,10 @@ export function buildAiBar(deps: AiBarDeps, onPick: (t: ChatTarget) => void) {
     // 고른 AI 의 계정과 로그인 단추
     const acct = el('div', 'ai-acct');
     const s = state(target);
-    acct.append(el('span', `ai-pill ${s.tone}`, s.text));
+    const pill = el('span', `ai-pill ${s.tone}`, s.text);
+    // 알 수 없음은 왜 모르는지 마우스를 올리면 보인다(실행 파일을 못 찾음 등)
+    if (s.why !== undefined) pill.title = s.why;
+    acct.append(pill);
     if (s.who !== '') acct.append(el('span', 'hint ai-who', s.who));
     const btn = (text: string, primary: boolean, fn: () => void): void => {
       const b = el('button', `btn sm${primary ? ' primary' : ''}`, busy ? '…' : text);

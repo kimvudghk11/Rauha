@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { Department, DEPARTMENT_ORDER, RoleSettingsDto } from '@rauha/core';
-import { MEMBER_ROLES, REQUIRED_ROLES, ROLE_INFO, type MemberRole } from '@rauha/core/jobs';
+import { MEMBER_ROLES, REQUIRED_ROLES, type MemberRole } from '@rauha/core/jobs';
+import { ROLE_LABEL } from '../shared/role-labels.js';
 import type { TeamMemberInfo, TeamOp, TeamView } from '../shared/ipc.js';
 import { TeamSettings, TeamSettingsError, type MemberDefaults } from '../shared/team-settings.js';
 
@@ -16,7 +17,7 @@ export function defaultsOf(role: MemberRole): MemberDefaults {
  * 작업 흐름 팀원이 먼저, 그다음 회사 부서 순서(DEPARTMENT_ORDER)대로 부서 사람끼리 모아 둔다.
  */
 export function memberInfos(): readonly TeamMemberInfo[] {
-  const info = (role: MemberRole, department: string | null): TeamMemberInfo => ({ role, title: ROLE_INFO[role].name, stage: ROLE_INFO[role].stage, department, required: REQUIRED_ROLES.includes(role), defaults: defaultsOf(role) });
+  const info = (role: MemberRole, department: string | null): TeamMemberInfo => ({ role, title: ROLE_LABEL[role].name, stage: ROLE_LABEL[role].stage, department, required: REQUIRED_ROLES.includes(role), defaults: defaultsOf(role) });
   const flow = MEMBER_ROLES.filter((role) => Department.ofMember(role) === null).map((role) => info(role, null));
   const company = DEPARTMENT_ORDER.flatMap((id) => {
     const d = Department.of(id);

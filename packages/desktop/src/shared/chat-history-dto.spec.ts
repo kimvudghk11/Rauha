@@ -43,7 +43,7 @@ describe('ChatHistoryDto', () => {
   it('복원한 일은 팀 대화를 진행 줄로 다시 그린다', () => {
     const [entry] = ChatHistoryDto.from({ jobs: [{ ...ok, talk: [{ role: 'debugger', message: '원인 찾기' }] }] }).toEntity().restored();
     const view = restoredView(entry!);
-    expect(view.notes).toEqual([{ role: 'debugger', roleName: '디버깅 팀원', message: '원인 찾기', at: 't0' }]);
+    expect(view.notes).toEqual([{ role: 'debugger', roleName: 'Debugger', message: '원인 찾기', at: 't0' }]);
   });
 
   it('깨진 항목은 건너뛰고 센다', () => {
