@@ -1,3 +1,4 @@
+import { DEFAULT_ASK_SHORTCUT, parseShortcut } from './screen-ask.js';
 import { DEFAULT_PROTECTED_BRANCHES } from './approval-summary.js';
 import { parseAutoSaveMode, type AutoSaveMode } from './auto-save.js';
 import { ModelNames, ModelSettingsDto, type ModelTier } from '@rauha/core/jobs';
@@ -54,6 +55,14 @@ export interface Settings {
   readonly models: Readonly<Record<ModelTier, string>>;
   /** 이력서용 내 작업: "나"로 묶을 git 계정들(라벨 + 작성자 이메일). 회사 계정으로 옮긴 뒤에도 이전 커밋을 함께 센다 */
   readonly gitAccounts: readonly GitAccount[];
+  /** 단축키로 화면을 찍어 떠 있는 질문 창에서 묻기(기본 켬) */
+  readonly screenAsk: ScreenAskSettings;
+}
+
+export interface ScreenAskSettings {
+  readonly enabled: boolean;
+  /** Electron 단축키 글(parseShortcut 를 통과한 것) */
+  readonly shortcut: string;
 }
 
 export const RECENT_FOLDERS_MAX = 5;
@@ -85,6 +94,7 @@ export const DEFAULT_SETTINGS: Settings = {
   recentFolders: [],
   models: ModelNames.defaults().toRecord(),
   gitAccounts: [],
+  screenAsk: { enabled: true, shortcut: DEFAULT_ASK_SHORTCUT },
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -97,6 +107,11 @@ const names = (v: unknown): string[] =>
 /** 최근 폴더 목록: 글자만, 공백 지우기, 겹침 없애기, 앞에서 5개까지 */
 const folders = (v: unknown): string[] =>
   Array.isArray(v) ? [...new Set(v.filter((n): n is string => typeof n === 'string').map((n) => n.trim()).filter((n) => n !== ''))].slice(0, RECENT_FOLDERS_MAX) : [];
+/** 화면 보고 묻기: 켜기는 불린만, 단축키는 parseShortcut 을 통과한 것만(아니면 fallback) */
+const screenAsk = (v: unknown, fallback: string): ScreenAskSettings => {
+  const o = isObject(v) ? v : {};
+  return { enabled: bool(o['enabled'], true), shortcut: parseShortcut(o['shortcut']) ?? fallback };
+};
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 
 /**
@@ -135,6 +150,7 @@ export function parseSettings(input: unknown): Settings {
     recentFolders: folders(input['recentFolders']),
     models: ModelSettingsDto.from(input['models']).toRecord(),
     gitAccounts: GitAccounts.from(input['gitAccounts']).list,
+    screenAsk: screenAsk(input['screenAsk'], DEFAULT_SETTINGS.screenAsk.shortcut),
   };
 }
 
@@ -143,7 +159,9 @@ export function parseSettings(input: unknown): Settings {
  * 작업 폴더를 새 값으로 바꾸면 최근 폴더 맨 앞에 올린다. 최근 목록은 patch로 직접 바꾸지 못한다(forgetRecentFolder만 지운다).
  */
 export function updateSettings(current: Settings, patch: Partial<Omit<Settings, 'notify'>> & { notify?: Partial<NotifySettings> }): Settings {
-  const merged = parseSettings({ ...current, ...patch, notify: { ...current.notify, ...patch.notify }, recentFolders: current.recentFolders });
+  const parsed = parseSettings({ ...current, ...patch, notify: { ...current.notify, ...patch.notify }, recentFolders: current.recentFolders });
+  // 이상한 단축키로 바꾸려 하면 기본값이 아니라 지금 단축키를 그대로 둔다
+  const merged = patch.screenAsk === undefined ? parsed : { ...parsed, screenAsk: screenAsk(patch.screenAsk, current.screenAsk.shortcut) };
   const picked = merged.workFolder;
   if (picked === null || picked === current.workFolder) return merged;
   return { ...merged, recentFolders: [picked, ...merged.recentFolders.filter((p) => p !== picked)].slice(0, RECENT_FOLDERS_MAX) };

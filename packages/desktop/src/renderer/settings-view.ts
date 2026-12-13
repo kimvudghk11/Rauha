@@ -1,3 +1,4 @@
+import { SCREEN_PERMISSION_HINT } from '../shared/screen-ask.js';
 import { limitTone, type Settings } from '../shared/settings.js';
 import type { AccountsView, AuthApi, DiagnosticsResult, SettingsPatch, UsageView, UsageWindowView } from '../shared/ipc.js';
 import { el } from './dom.js';
@@ -263,6 +264,28 @@ export function buildSettings(api: SettingsApi, onLayout: (layout: 'A' | 'B' | '
       onLayout(next);
     });
     page.appendChild(section('Display', row('Chat layout', layout), el('div', 'hint pad', 'When the window is narrow, the layout switches to stacked or main-only automatically.')));
+
+    // 화면 보고 묻기: 단축키로 화면을 한 장 찍어 떠 있는 질문 창에서 묻는다
+    const askOn = el('input');
+    askOn.type = 'checkbox';
+    askOn.checked = s.screenAsk.enabled;
+    const askKey = el('input');
+    askKey.value = s.screenAsk.shortcut;
+    askKey.spellcheck = false;
+    // 이상한 단축키는 main 이 받지 않으니 돌아온 값으로 다시 그린다
+    const saveAsk = () => void api.update({ screenAsk: { enabled: askOn.checked, shortcut: askKey.value } }).then((next) => (askKey.value = next.screenAsk.shortcut));
+    askOn.addEventListener('change', saveAsk);
+    askKey.addEventListener('change', saveAsk);
+    const mac = navigator.userAgent.includes('Mac');
+    page.appendChild(
+      section(
+        'Screen ask',
+        row('Ask about my screen with a shortcut', askOn),
+        row('Shortcut (e.g. CommandOrControl+Shift+Space)', askKey),
+        el('div', 'hint pad', 'Pressing the shortcut takes one picture of the screen under your mouse and opens a small question box. You see the picture before sending and can remove it. It is deleted when the answer is done.'),
+        ...(mac ? [el('div', 'hint pad', SCREEN_PERMISSION_HINT)] : []),
+      ),
+    );
 
     // 권한
     const branches = el('input');

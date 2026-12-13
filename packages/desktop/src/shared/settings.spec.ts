@@ -184,3 +184,18 @@ describe('모델 이름(models)', () => {
     expect(next.models.opus).toBe('claude-opus-5');
   });
 });
+
+describe('화면 보고 묻기 설정', () => {
+  it('화면 보고 묻기는 기본으로 켜져 있고 이상한 단축키는 기본값으로 돌린다', () => {
+    expect(parseSettings({}).screenAsk).toEqual({ enabled: true, shortcut: 'CommandOrControl+Shift+Space' });
+    expect(parseSettings({ screenAsk: { enabled: false, shortcut: 'Space' } }).screenAsk).toEqual({ enabled: false, shortcut: 'CommandOrControl+Shift+Space' });
+    expect(parseSettings({ screenAsk: 'yes' }).screenAsk).toEqual({ enabled: true, shortcut: 'CommandOrControl+Shift+Space' });
+  });
+
+  it('단축키를 바꾸고, 이상한 값이면 그대로 둔다', () => {
+    const s = updateSettings(parseSettings({}), { screenAsk: { enabled: true, shortcut: 'alt+q' } });
+    expect(s.screenAsk.shortcut).toBe('Alt+Q');
+    const kept = updateSettings(s, { screenAsk: { enabled: false, shortcut: 'q' } });
+    expect(kept.screenAsk).toEqual({ enabled: false, shortcut: 'Alt+Q' });
+  });
+});
