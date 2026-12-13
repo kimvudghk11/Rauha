@@ -99,7 +99,8 @@ export function toSixteenK(samples: Float32Array, rate: number): Float32Array {
   return out;
 }
 
-function rms(frame: Float32Array): number {
+/** 소리 크기(RMS) */
+export function rms(frame: Float32Array): number {
   let sum = 0;
   for (let i = 0; i < frame.length; i += 1) sum += frame[i]! * frame[i]!;
   return Math.sqrt(sum / Math.max(1, frame.length));
