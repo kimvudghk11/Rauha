@@ -37,8 +37,11 @@ await Promise.all([
   // 바탕화면 델피 창(따로 뜨는 작은 투명 창)과 그 창 전용 preload
   build({ ...common, entryPoints: [join(src, 'preload', 'pet-preload.ts')], outfile: join(dist, 'pet-preload.cjs'), platform: 'node', format: 'cjs', external: ['electron'] }),
   build({ ...common, entryPoints: [join(src, 'renderer', 'pet.ts')], outfile: join(dist, 'renderer', 'pet.js'), platform: 'browser', format: 'iife' }),
+  // 떠 있는 질문 창(화면 보고 묻기)과 그 창 전용 preload
+  build({ ...common, entryPoints: [join(src, 'preload', 'ask-preload.ts')], outfile: join(dist, 'ask-preload.cjs'), platform: 'node', format: 'cjs', external: ['electron'] }),
+  build({ ...common, entryPoints: [join(src, 'renderer', 'ask.ts')], outfile: join(dist, 'renderer', 'ask.js'), platform: 'browser', format: 'iife' }),
 ]);
-for (const file of ['index.html', 'pet.html', 'pet.css', 'styles.css', 'ui.css', 'chat.css', 'git.css', 'commands.css', 'data-tabs.css', 'todo.css', 'blog.css', 'code.css', 'api.css', 'docker.css', 'aws.css', 'db.css', 'changes.css', 'terminal.css']) cpSync(join(src, 'renderer', file), join(dist, 'renderer', file));
+for (const file of ['index.html', 'pet.html', 'pet.css', 'ask.html', 'ask.css', 'styles.css', 'ui.css', 'chat.css', 'git.css', 'commands.css', 'data-tabs.css', 'todo.css', 'blog.css', 'code.css', 'api.css', 'docker.css', 'aws.css', 'db.css', 'changes.css', 'terminal.css']) cpSync(join(src, 'renderer', file), join(dist, 'renderer', file));
 // xterm.js 의 기본 CSS(터미널 칸 배치). 번들하지 않고 앱 안 파일로 복사한다(CSP: style-src 'self').
 cpSync(join(dirname(createRequire(import.meta.url).resolve('@xterm/xterm/package.json')), 'css', 'xterm.css'), join(dist, 'renderer', 'xterm.css'));
 // 타입 검사에 쓰는 typescript 의 lib.*.d.ts (dist/ts-lib/)
