@@ -26,6 +26,8 @@ export interface AskView {
   readonly hasLast: boolean;
   /** 이 그림이 새로 연 창인지(입력칸을 비우고 포커스) */
   readonly fresh: boolean;
+  /** 이 답의 질문 글(새로 연 빈 창이면 null) */
+  readonly question: string | null;
 }
 
 export interface AskBridge {

@@ -29,6 +29,8 @@ export class ScreenAsk {
   private current: string | null = null;
   private previous: string | null = null;
   private state: AskPanelState = { kind: 'idle' };
+  /** 일 id → 물은 글(다시 열거나 앞 답으로 돌아갈 때 무엇을 물었는지 보인다). 최근 것만 */
+  private readonly questions = new Map<string, string>();
 
   constructor(private readonly deps: ScreenAskDeps) {}
 
@@ -78,7 +80,13 @@ export class ScreenAsk {
   }
 
   register(ipc: IpcMain): void {
-    for (const channel of [ASK_IPC.submit, ASK_IPC.hide, ASK_IPC.openMain, ASK_IPC.openPermission, ASK_IPC.lastAnswer, ASK_IPC.fit]) ipc.on(channel, (_e, ...args: unknown[]) => void this.handle(channel, ...args));
+    // 통로마다 따로 건다(preload ↔ main 채널 짝 소스 검사가 읽을 수 있게)
+    ipc.on(ASK_IPC.submit, (_e, ...args: unknown[]) => void this.handle(ASK_IPC.submit, ...args));
+    ipc.on(ASK_IPC.hide, () => void this.handle(ASK_IPC.hide));
+    ipc.on(ASK_IPC.openMain, () => void this.handle(ASK_IPC.openMain));
+    ipc.on(ASK_IPC.openPermission, () => void this.handle(ASK_IPC.openPermission));
+    ipc.on(ASK_IPC.lastAnswer, () => void this.handle(ASK_IPC.lastAnswer));
+    ipc.on(ASK_IPC.fit, (_e, ...args: unknown[]) => void this.handle(ASK_IPC.fit, ...args));
   }
 
   /** 질문 창에서 온 것 하나를 처리한다(IPC 가 쓰고, 테스트가 바로 부른다) */
@@ -114,12 +122,14 @@ export class ScreenAsk {
       return this.deps.panel.update(this.view(false));
     }
     this.current = job.id;
+    this.questions.set(job.id, question);
+    for (const id of this.questions.keys()) if (this.questions.size > 20) this.questions.delete(id);
     this.deps.askedFromScreen(job.id);
     this.state = { kind: 'working', line: null };
     this.deps.panel.update(this.view(false));
   }
 
   private view(fresh: boolean): AskView {
-    return { capture: this.draft.capture.kind === 'ok' && !this.draft.sendsShot ? { kind: 'none' } : this.draft.capture, state: this.state, hasLast: this.previous !== null, fresh };
+    return { capture: this.draft.capture.kind === 'ok' && !this.draft.sendsShot ? { kind: 'none' } : this.draft.capture, state: this.state, hasLast: this.previous !== null, fresh, question: this.current === null ? null : (this.questions.get(this.current) ?? null) };
   }
 }

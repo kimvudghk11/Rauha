@@ -55,7 +55,7 @@ describe('ScreenAsk', () => {
     const h = harness();
     await h.ask.trigger();
     expect(h.calls).toEqual(['capture', 'open']);
-    expect(h.opened[0]).toEqual({ capture: { kind: 'ok', thumb: 'data:x' }, state: { kind: 'idle' }, hasLast: false, fresh: true });
+    expect(h.opened[0]).toEqual({ capture: { kind: 'ok', thumb: 'data:x' }, state: { kind: 'idle' }, hasLast: false, fresh: true, question: null });
   });
 
   it('화면을 붙여 보내고, 썸네일을 뺐으면 화면 없이 보낸다', async () => {
@@ -120,6 +120,21 @@ describe('ScreenAsk 화면 표시', () => {
   it('델피를 눌러 다시 열면 그 답을 보여 주고 화면은 붙이지 않은 것으로 보인다', () => {
     const h = harness();
     h.ask.reopen('job9', facts({ status: 'done', result: '답' }));
-    expect(h.opened[0]).toEqual({ capture: { kind: 'none' }, state: { kind: 'answer', markdown: '답' }, hasLast: false, fresh: false });
+    expect(h.opened[0]).toEqual({ capture: { kind: 'none' }, state: { kind: 'answer', markdown: '답' }, hasLast: false, fresh: false, question: null });
+  });
+});
+
+describe('ScreenAsk 질문 글', () => {
+  it('보낸 질문 글을 함께 보여 주고, 앞 답으로 돌아가면 그 질문 글로 바뀐다', async () => {
+    const h = harness();
+    await h.ask.trigger();
+    expect(h.opened[0]?.question).toBeNull();
+    await h.ask.handle(ASK_IPC.submit, ' 첫 질문 ', true);
+    expect(h.updated.at(-1)?.question).toBe('첫 질문');
+    await h.ask.trigger();
+    expect(h.opened[1]?.question).toBeNull();
+    await h.ask.handle(ASK_IPC.submit, '둘째 질문', true);
+    await h.ask.handle(ASK_IPC.lastAnswer);
+    expect(h.updated.at(-1)?.question).toBe('첫 질문');
   });
 });

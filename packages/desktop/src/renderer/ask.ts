@@ -79,7 +79,8 @@ function paint(): void {
   paintShot(view);
   last.replaceChildren(...(view.hasLast && view.state.kind === 'idle' ? [link('Last answer', () => ask.lastAnswer())] : []));
   paintBody(view);
-  requestAnimationFrame(() => ask.fit(root.scrollHeight + 2));
+  // 창 높이에 묶인 바깥 칸(root)이 아니라 안쪽 내용의 실제 높이로 잰다(답이 길면 main 이 화면 60% 까지 늘린다)
+  requestAnimationFrame(() => ask.fit(top.offsetHeight + last.offsetHeight + body.scrollHeight + 2));
 }
 
 ask.onView((v) => {
@@ -87,6 +88,8 @@ ask.onView((v) => {
     withShot = true;
     input.value = '';
   }
+  // 다시 열거나 앞 답으로 돌아가면 그 질문 글을 입력칸에 보인다
+  if (!v.fresh && v.question !== null) input.value = v.question;
   view = v;
   paint();
   if (v.fresh) input.focus();

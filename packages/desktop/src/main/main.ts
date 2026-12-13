@@ -65,7 +65,8 @@ import { ImageUploadDto, type ImageUpload } from '../shared/image-attach.js';
 import { AskPanel } from './ask/ask-panel.js';
 import { ScreenAsk } from './ask/screen-ask.js';
 import { captureCursorDisplay, openScreenPermissionSettings } from './ask/screen-capture.js';
-import { isAskChannel } from '../shared/ask-ipc.js';
+import { ASK_IPC, isAskChannel } from '../shared/ask-ipc.js';
+import type { CaptureOutcome } from '../shared/screen-ask.js';
 import { withAttachments } from '../shared/file-mention.js';
 import type { CodeFiles } from './code/code-files.js';
 import { teamWork, type TeamIo, type TeamSession } from './team/team-work.js';
@@ -1875,7 +1876,8 @@ function startScreenAsk(submit: (text: string, uploads: readonly ImageUpload[]) 
       }
     },
     unregister: (acc) => globalShortcut.unregister(acc),
-    capture: () => captureCursorDisplay(),
+    // 확인용 실행은 사용자 화면을 찍지 않고 rauha 본 창만 찍는다
+    capture: () => (process.env['RAUHA_SCREEN_ASK_TEST'] !== undefined ? captureMainWindow() : captureCursorDisplay()),
     panel,
     submit: (text, jpeg) => {
       const uploads = jpeg === null ? [] : ImageUploadDto.from([jpeg]);
@@ -1892,6 +1894,41 @@ function startScreenAsk(submit: (text: string, uploads: readonly ImageUpload[]) 
   screenAsk.register(ipcMain);
   if (!isAutomatedRun(process.env) || process.env['RAUHA_SCREEN_ASK_TEST'] !== undefined) screenAsk.apply(settings.screenAsk);
   app.on('will-quit', () => globalShortcut.unregisterAll());
+  // 확인용: RAUHA_SCREEN_ASK_TEST="질문" 이면 5초 뒤 단축키를 누른 것처럼 찍고 묻고, 답이 나오면 질문 창 그림을 데이터 폴더에 남긴다
+  const testQuestion = process.env['RAUHA_SCREEN_ASK_TEST'];
+  if (testQuestion !== undefined) void screenAskSelfTest(screenAsk, panel, testQuestion);
+}
+
+/** 확인용: rauha 본 창 그림을 화면 대신 쓴다 */
+async function captureMainWindow(): Promise<{ outcome: CaptureOutcome; jpeg: Uint8Array | null }> {
+  const w = window;
+  if (w === null || w.isDestroyed()) return { outcome: { kind: 'failed' }, jpeg: null };
+  const image = await w.webContents.capturePage();
+  return { outcome: { kind: 'ok', thumb: image.resize({ width: 320 }).toDataURL() }, jpeg: new Uint8Array(image.toJPEG(80)) };
+}
+
+async function screenAskSelfTest(ask: ScreenAsk, panel: AskPanel, question: string): Promise<void> {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const log = (text: string) => appLog.record('main', `[화면 질문 시험] ${text}`);
+  await wait(5000);
+  await ask.trigger();
+  await wait(1500);
+  await writeFile(join(dataDir, 'screen-ask-open.png'), (await panel.snapshot()) ?? Buffer.alloc(0)).catch(() => undefined);
+  const before = new Set(runnerRef?.board.jobs.map((j) => j.id) ?? []);
+  await ask.handle(ASK_IPC.submit, question, true);
+  const started = Date.now();
+  while (Date.now() - started < 15 * 60_000) {
+    await wait(2000);
+    const job = runnerRef?.board.jobs.find((j) => !before.has(j.id));
+    if (job === undefined || !job.isOver) continue;
+    log(`끝남 ${job.id} ${job.status}`);
+    ask.reopen(job.id, boardView(runnerRef!.board, threads).jobs.find((j) => j.id === job.id) ?? null);
+    await wait(2500);
+    await writeFile(join(dataDir, 'screen-ask-answer.png'), (await panel.snapshot()) ?? Buffer.alloc(0)).catch(() => undefined);
+    log('그림 남김');
+    return;
+  }
+  log('시간 넘김');
 }
 
 /** 바탕화면 델피: 시험 실행(가짜 팀)에서는 띄우지 않는다(RAUHA_DESK_DELFI=1 이면 띄운다) */
