@@ -7,6 +7,7 @@ import type { MeetingFiles } from './meeting-files.js';
 import { MeetingSession } from '../../shared/meeting/meeting-session.js';
 import { AsrPace, ASR_TURBO } from '../../shared/meeting/asr-pace.js';
 import type { Speaker } from '../../shared/meeting/meeting-transcript.js';
+import type { MeetingView } from '../../shared/meeting/meeting-view.js';
 import { meetingNoteMarkdown, meetingTodoCard, type MeetingTodoCard } from '../../shared/meeting/meeting-result.js';
 
 export interface MeetingServiceDeps {
@@ -22,13 +23,7 @@ export interface MeetingServiceDeps {
   readonly firstModel?: string;
 }
 
-export interface MeetingView {
-  readonly state: 'idle' | 'recording' | 'summarizing';
-  readonly pill: string;
-  readonly micOnly: boolean;
-  /** 정리하지 못하고 남은 회의(다시 정리할 수 있음) */
-  readonly failedId: string | null;
-}
+export type { MeetingView };
 
 const SAMPLE_RATE = 16000;
 

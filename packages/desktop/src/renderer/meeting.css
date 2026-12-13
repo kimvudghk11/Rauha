@@ -1,0 +1,13 @@
+/* 회의 알약(받아쓰는 중 표시)과 붙여넣기 창 */
+html, body { background: var(--card); overflow: hidden; margin: 0; }
+.meet-pill { display: flex; align-items: center; gap: 10px; height: 100vh; box-sizing: border-box; padding: 0 8px 0 14px; border: 1px solid var(--border2); border-radius: 22px; background: var(--card); -webkit-app-region: drag; user-select: none; }
+.meet-dot { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--red); animation: meet-blink 1.6s ease-in-out infinite; }
+.meet-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-sm); color: var(--text); }
+.meet-stop { -webkit-app-region: no-drag; flex: none; }
+.meet-paste { display: flex; flex-direction: column; gap: 10px; height: 100vh; box-sizing: border-box; padding: 14px; }
+.meet-paste p { margin: 0; color: var(--dim); font-size: var(--fs-sm); }
+.meet-paste textarea { flex: 1; resize: none; background: var(--input); border: 1px solid var(--border2); border-radius: var(--r-sm); padding: 10px; color: var(--text); font: inherit; outline: none; }
+.meet-paste textarea:focus { border-color: var(--accent); }
+.meet-row { display: flex; justify-content: flex-end; gap: 8px; }
+@keyframes meet-blink { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .meet-dot { animation: none; } }
