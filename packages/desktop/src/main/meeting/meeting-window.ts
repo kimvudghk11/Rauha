@@ -130,7 +130,10 @@ export class MeetingWindow {
       skipTaskbar: !framed,
       alwaysOnTop: !framed,
       show: false,
-      backgroundColor: '#1e1e1e',
+      // 알약은 투명 창(둥근 모서리 바깥이 비치게), 붙여넣기는 보통 창
+      transparent: !framed,
+      backgroundColor: framed ? '#1e1e1e' : '#00000000',
+      hasShadow: framed,
       autoHideMenuBar: true,
       webPreferences: { preload: this.deps.preload, partition: MEETING_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
     });

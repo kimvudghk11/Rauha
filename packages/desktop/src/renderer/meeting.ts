@@ -13,6 +13,7 @@ const params = new URLSearchParams(location.search);
 const mode = params.get('mode') === 'paste' ? 'paste' : 'pill';
 /** 확인용 실행은 진짜 마이크·컴퓨터 소리를 열지 않는다(시험 소리를 main 이 직접 넣는다) */
 const listen = params.get('listen') !== '0';
+document.body.classList.add(mode);
 
 interface Tap {
   flush(): void;
