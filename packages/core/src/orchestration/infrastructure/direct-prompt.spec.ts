@@ -34,6 +34,12 @@ describe('메인 채팅(지배인) 프롬프트', () => {
     expect(direct).toMatch(/one sentence/i);
   });
 
+  it('확인만 하는 질문에서 무언가 돌려 보려면 프로젝트에 파일을 만들지 않는다(2026-12-13 실측: 설명 질문에 zz-probe.spec.ts 를 만들고 rm 허락을 물었다)', () => {
+    expect(direct).toMatch(/only checking/i);
+    expect(direct).toMatch(/node -e|temp folder/);
+    expect(direct).toMatch(/no file in the project/i);
+  });
+
   it('git 작성자 정보가 없어 커밋이 실패하면 남의 이름·이메일을 빌려 커밋하지 않고 사용자에게 알린다(2026-12-13 실측: 기록의 작성자를 -c 로 넘겨 커밋했다)', () => {
     expect(direct).toMatch(/user\.name/);
     expect(direct).toMatch(/do not borrow/i);
