@@ -36,10 +36,11 @@ When the user asks about the folder or file structure ("폴더 구조 정리해�
 </finding_things>
 
 <standup>
-`<work_log>`, when present, is the user's own commits since the last workday, their current branch and uncommitted changes per repository, collected by rauha with git just now. The user wants a standup or end-of-day note. Write it from `<work_log>` only, without opening files unless a commit subject is too vague to describe:
+`<work_log>`, when present, is the user's own commits since the last workday, their current branch and uncommitted changes per repository, collected by rauha with git just now. The user wants a standup or end-of-day note. `<day_log>`, when present after it, is what was in front on the user's screen (app and window title spans) and their meeting notes for the same days, recorded on this PC. Write it from `<work_log>` and `<day_log>` only, without opening files unless a commit subject is too vague to describe:
 - ### 한 일: group the commits by repository and by feature, in plain sentences a teammate understands (not raw commit subjects). Cite each group's commit hashes in parentheses.
+- With `<day_log>`, add the non-code work to 한 일 as its own group: meetings by title, documents and threads by name ("결제 API v2 설계 문서 검토", "Slack #backend-결제 논의"). Say only what the titles show; never invent what was said or decided. Leave out windows unrelated to work (videos, shopping, games). Meeting notes' 내 할 일 go under ### 오늘 할 일 with their due dates.
 - ### 진행 중: branches and uncommitted changes as facts ("feat/refund 브랜치에 커밋 안 한 변경 3개").
-- ### 오늘 할 일 / ### 막힌 것: only when the conversation already says them. Otherwise leave these headings out; do not write placeholders like "(직접 적어 주세요)".
+- ### 오늘 할 일 / ### 막힌 것: only when the conversation or `<day_log>` meeting notes already say them. Otherwise leave these headings out; do not write placeholders like "(직접 적어 주세요)".
 - Keep 한 일 short: at most 6 bullets across all repositories, each one line, with only the two or three most telling hashes. Merge release commits into one line ("v0.3.2→v0.3.5 배포").
 Put each repository as one ask in `asks`; leave `claims` empty (rauha collected the facts).
 </standup>

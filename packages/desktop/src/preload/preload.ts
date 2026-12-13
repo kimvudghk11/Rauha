@@ -68,6 +68,11 @@ const api: RauhaApi = {
   pickFolder: () => ipcRenderer.invoke(IPC.folderPick),
   recentFolderStatus: () => ipcRenderer.invoke(IPC.recentFoldersCheck),
   forgetRecentFolder: (path) => ipcRenderer.invoke(IPC.recentFoldersForget, path),
+  dayMemory: {
+    today: () => ipcRenderer.invoke(IPC.dayMemoryToday),
+    clear: () => ipcRenderer.invoke(IPC.dayMemoryClear),
+    open: () => ipcRenderer.invoke(IPC.dayMemoryOpen),
+  },
   listRepos: () => ipcRenderer.invoke(IPC.reposList),
   getCommands: () => ipcRenderer.invoke(IPC.commandsGet),
   saveCommands: (book) => ipcRenderer.invoke(IPC.commandsSave, book),

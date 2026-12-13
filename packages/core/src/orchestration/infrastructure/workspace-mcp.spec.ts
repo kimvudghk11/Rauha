@@ -45,6 +45,17 @@ describe('rauha 작업 공간 도구', () => {
     expect(asked).toEqual(['2026-11-17']);
   });
 
+  it('my_commits 는 하루 기억(앱·창 기록·회의 노트)이 있으면 git 묶음 뒤에 같은 기간으로 붙이고, 실패하면 git 만 준다', async () => {
+    const asked: string[] = [];
+    const out = await run(facts({ dayLog: async (s) => (asked.push(s), `<day_log since="${s}">\nSlack 23분\n</day_log>`) }), 'my_commits', {});
+    expect(asked).toEqual(['2026-11-17']);
+    expect(out).toContain('<work_log since="2026-11-17">');
+    expect(out).toContain('<day_log since="2026-11-17">');
+    const failed = await run(facts({ dayLog: async () => Promise.reject(new Error('x')) }), 'my_commits', {});
+    expect(failed).toContain('<work_log');
+    expect(failed).not.toContain('day_log since');
+  });
+
   it('add_todo 는 할 일 탭에 카드 하나(여럿이면 체크리스트)를 넣고 결과 한 줄을 돌려준다', async () => {
     const added: unknown[] = [];
     const out = await run(facts({ addTodo: async (c) => (added.push(c), '할 일 탭에 넣었어요') }), 'add_todo', { title: ' 배포 전 확인 ', checklist: ['VPN', ' ', 'DB'] });

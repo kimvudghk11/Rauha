@@ -21,7 +21,7 @@ import { accessSync, constants as fsConstants, existsSync, readdirSync, statSync
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, safeStorage, screen, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
 import { trayView } from './platform/tray-menu.js';
 import { UnreadBadge } from '../shared/unread-badge.js';
 import { bitmapPixels, recolored, redDotBitmap, withNewBadge, withRedDot } from '../shared/red-dot.js';
@@ -75,6 +75,11 @@ import { MeetingService } from './meeting/meeting-service.js';
 import { MeetingWindow } from './meeting/meeting-window.js';
 import { registerMeetingIpc } from './meeting/meeting-ipc-main.js';
 import { LocalTranscriber } from './voice/local-transcriber.js';
+import { ActivityRecorder } from './activity/activity-recorder.js';
+import { ActivityFiles, localDay, meetingNotesSince } from './activity/activity-files.js';
+import { windowsForegroundReader } from './activity/foreground-win.js';
+import { macForegroundReader } from './activity/foreground-mac.js';
+import { dayLogText } from '../shared/activity/activity-log.js';
 import type { CaptureOutcome } from '../shared/screen-ask.js';
 import { withAttachments } from '../shared/file-mention.js';
 import type { CodeFiles } from './code/code-files.js';
@@ -163,6 +168,9 @@ let screenAsk: ScreenAsk | null = null;
 /** 회의 비서(받아쓰기 → 요약 + 내 할 일). 앱이 준비되면 만든다 */
 let meeting: MeetingService | null = null;
 let meetingWindow: MeetingWindow | null = null;
+/** 하루 기억: 맨 앞 창의 앱·제목을 이 PC 에 7일(설정에서 켤 때만) */
+let activityFiles: ActivityFiles;
+let activityRecorder: ActivityRecorder | null = null;
 
 // 모든 IPC(handle·on)는 우리 창의 최상위 앱 화면에서 온 것만 받는다. 이 아래에서 등록하는 채널(다른 파일이 ipcMain 을 받아 등록하는 것 포함)이 모두 해당된다.
 // 'pet:' 통로는 바탕화면 델피 창에서 온 것만 받는다(그 창은 다른 통로를 쓸 수 없다).
@@ -432,7 +440,7 @@ async function startRunner(): Promise<JobRunner> {
               if (repoTop) await checkpoints.begin(job.id, { repoRoot: root, cwd, place: claim.place.kind === 'worktree' ? 'worktree' : 'repo' });
               // 채팅에 붙인 이미지: 팀원은 이 임시 폴더만 읽을 수 있고(Read), 요청 앞에 그 경로를 적어 준다
               const staged = jobImages.get(job.id);
-              const session = composeSession({ direct: true, notebook: notebookService, claudeMd: claudeMdText, addTodo: addOneTodo, home, addTodos: addChatTodos, openTodos: openChatTodos, ...(FAKE ? {} : { actions: actionsClient }), prompts, profileFor, plan: () => usage.current().plan, claudeExecutable: claudeExecutable(), rules: effectiveRules, roleOverrides: () => team.overrides(), analysis: () => settings.analysisFlow, models: () => settings.models, styleNotes: () => styleStore.promptBlock(), awsNow: () => awsNowText(), onFallback: (line) => fallbacks.add(line), readRoots: staged === undefined ? [] : [staged.dir], connectors: () => connectorService?.servers() ?? { servers: {}, tools: [], names: [] }, plugins: () => pluginService?.loads() ?? [], database: (repo) => (dbService === null ? Promise.resolve(null) : linkRepoDatabase(repo, dbService)) }, cwd, io, root, { workspaceRoot: currentWorkDir(), repos: all, also: picked !== null ? target.also : [] });
+              const session = composeSession({ direct: true, notebook: notebookService, claudeMd: claudeMdText, addTodo: addOneTodo, home, addTodos: addChatTodos, openTodos: openChatTodos, dayLog: dayLogFor, ...(FAKE ? {} : { actions: actionsClient }), prompts, profileFor, plan: () => usage.current().plan, claudeExecutable: claudeExecutable(), rules: effectiveRules, roleOverrides: () => team.overrides(), analysis: () => settings.analysisFlow, models: () => settings.models, styleNotes: () => styleStore.promptBlock(), awsNow: () => awsNowText(), onFallback: (line) => fallbacks.add(line), readRoots: staged === undefined ? [] : [staged.dir], connectors: () => connectorService?.servers() ?? { servers: {}, tools: [], names: [] }, plugins: () => pluginService?.loads() ?? [], database: (repo) => (dbService === null ? Promise.resolve(null) : linkRepoDatabase(repo, dbService)) }, cwd, io, root, { workspaceRoot: currentWorkDir(), repos: all, also: picked !== null ? target.also : [] });
               const mentioned = codeFiles === null ? [] : await resolveMentions(target.text, codeFiles);
               // 이어서 묻기면 앞 작업 맥락을 붙인 글을 넘긴다
               const ask = followContext.get(job.id) ?? target.text;
@@ -547,6 +555,7 @@ function meterJobs(board: JobBoard): void {
 
 /** 할 일·기록(앱 데이터 폴더의 JSON 파일). 기록은 이 PC에만 둔다. 확인용으로 RAUHA_DATA_DIR로 폴더를 바꿀 수 있다. */
 const dataDir = process.env['RAUHA_DATA_DIR'] ?? join(homedir(), '.rauha', 'desktop');
+activityFiles = new ActivityFiles(join(dataDir, 'activity'));
 /** 설정 → 커넥터(노션·컨플루언스 …). 앱이 뜬 뒤 등록된다. */
 let connectorService: ConnectorService | null = null;
 /** 설정 → 플러그인·스킬. 앱이 뜬 뒤 등록된다. */
@@ -876,7 +885,7 @@ function drawTray(jobs: readonly { id: string; request: string; status: 'queued'
   if (tray === null) return;
   const view = trayView({ jobs: list.map((j) => ({ id: j.id, request: j.request, status: j.status })), pending: approvals.pending().length, usage: usage.current().plan, now: new Date() });
   const marked = UnreadBadge.trayMarked(unread, list);
-  const key = JSON.stringify({ view, unread, marked, dark: nativeTheme.shouldUseDarkColors, delfi: [deskDelfi?.visible, deskDelfi?.micOn], meeting: meetingMenu(meeting?.view ?? null) });
+  const key = JSON.stringify({ view, unread, marked, dark: nativeTheme.shouldUseDarkColors, delfi: [deskDelfi?.visible, deskDelfi?.micOn], dayMemory: settings.dayMemory.enabled, meeting: meetingMenu(meeting?.view ?? null) });
   if (key === trayKey) return;
   trayKey = key;
   // 회의 받아쓰는 동안은 빨간 점(받아쓰는 줄 모르는 때가 없게)
@@ -886,7 +895,7 @@ function drawTray(jobs: readonly { id: string; request: string; status: 'queued'
     tray.setTitle('');
     tray.setImage(marked || recordingMeeting ? macTrayIconWithBadge() : trayIcon());
   } else tray.setImage(unread > 0 || recordingMeeting ? trayIconWithDot() : trayIcon());
-  tray.setToolTip(view.tooltip);
+  tray.setToolTip(settings.dayMemory.enabled ? `${view.tooltip} · 하루 기억 켜짐` : view.tooltip);
   const items = view.items.map((i): MenuItemConstructorOptions => {
     if (i.kind === 'label') return { label: i.text, enabled: false };
     if (i.kind === 'open') return { label: 'rauha 열기', click: () => showFromTray(null) };
@@ -1256,10 +1265,20 @@ void app.whenReady().then(async () => {
   const runner = await startRunner();
   ipcMain.handle(IPC.settingsGet, () => (process.env['RAUHA_WORK_DIR'] !== undefined ? { ...settings, workFolder: currentWorkDir(), folderApproved: true, firstRunDone: true } : settings));
   ipcMain.handle(IPC.settingsUpdate, async (_e, patch: unknown) => {
-    const before = { account: settings.account, folder: settings.workFolder };
+    const before = { account: settings.account, folder: settings.workFolder, dayMemory: settings.dayMemory.enabled };
     settings = updateSettings(settings, (typeof patch === 'object' && patch !== null ? patch : {}) as SettingsPatch);
     await settingsStore.save(settings);
     screenAsk?.apply(settings.screenAsk);
+    // 하루 기억을 새로 켤 때 한 번 알린다(취소하면 다시 끈다)
+    if (settings.dayMemory.enabled && !before.dayMemory) {
+      const ok = isAutomatedRun(process.env) || (await confirmDayMemory());
+      if (!ok) {
+        settings = updateSettings(settings, { dayMemory: { ...settings.dayMemory, enabled: false } });
+        await settingsStore.save(settings);
+      }
+    }
+    void activityRecorder?.tick();
+    refreshTray();
     // work·personal 계정이나 작업 폴더가 바뀌면 그 계정의 한도를 바로 다시 읽는다(25초 주기를 기다리지 않는다)
     if (settings.account !== before.account || settings.workFolder !== before.folder) void usage.refresh('account-change');
     return settings;
@@ -1296,6 +1315,16 @@ void app.whenReady().then(async () => {
   });
   // 최근 폴더: 설정에 저장된 경로만 확인하고(화면이 준 경로는 보지 않는다), 목록에서 빼는 일만 한다
   ipcMain.handle(IPC.recentFoldersCheck, () => Object.fromEntries(settings.recentFolders.map((p) => { const f = folderFacts(p); return [p, f.exists && f.isDirectory]; })));
+  ipcMain.handle(IPC.dayMemoryToday, () => dayMemoryToday());
+  ipcMain.handle(IPC.dayMemoryClear, () => {
+    activityRecorder?.stop();
+    activityFiles.clear();
+  });
+  ipcMain.handle(IPC.dayMemoryOpen, async () => {
+    mkdirSync(join(dataDir, 'activity'), { recursive: true });
+    await shell.openPath(join(dataDir, 'activity'));
+  });
+  startDayMemory();
   ipcMain.handle(IPC.recentFoldersForget, async (_e, path: unknown) => {
     if (typeof path !== 'string') return settings;
     settings = forgetRecentFolder(settings, path);
@@ -1921,6 +1950,72 @@ function startScreenAsk(submit: (text: string, uploads: readonly ImageUpload[]) 
   // 확인용: RAUHA_SCREEN_ASK_TEST="질문" 이면 5초 뒤 단축키를 누른 것처럼 찍고 묻고, 답이 나오면 질문 창 그림을 데이터 폴더에 남긴다
   const testQuestion = process.env['RAUHA_SCREEN_ASK_TEST'];
   if (testQuestion !== undefined) void screenAskSelfTest(screenAsk, panel, testQuestion);
+}
+
+/** 스탠드업에 붙일 하루 기억: since(YYYY-MM-DD) 이후 앱·창 기록 + 회의 노트 */
+async function dayLogFor(since: string): Promise<string> {
+  const spans = [...activityFiles.read(since), ...(activityRecorder?.open !== null && activityRecorder?.open !== undefined ? [activityRecorder.open] : [])];
+  const meetings = meetingNotesSince(join(dataDir, 'meetings'), new Date(`${since}T00:00:00`).getTime());
+  return dayLogText(spans, meetings, since);
+}
+
+/** 설정의 "오늘 기록 보기" 줄들 */
+function dayMemoryToday(): string[] {
+  const today = localDay(Date.now());
+  const open = activityRecorder?.open ?? null;
+  const time = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
+  return [...activityFiles.read(today), ...(open === null ? [] : [open])]
+    .filter((s) => localDay(s.start) === today)
+    .map((s) => `${time(s.start)}–${time(s.end)}  ${s.app}${s.title === '' ? '' : ` · ${s.title}`}`);
+}
+
+async function confirmDayMemory(): Promise<boolean> {
+  const r = await dialog.showMessageBox({
+    type: 'info',
+    buttons: ['켜기', '취소'],
+    defaultId: 0,
+    cancelId: 1,
+    title: '하루 기억',
+    message: '맨 앞 창의 앱과 제목만 30초마다 이 PC 에 7일 보관해요. 화면은 찍지 않아요.',
+    detail: '"스탠드업"이나 "오늘 한 일"이라고 물으면 git 커밋과 함께 이 기록과 회의 노트로 정리해요. 시크릿 창은 제목을 남기지 않고, 비밀번호 관리자와 제외한 앱은 적지 않아요. 설정에서 언제든 보고 지울 수 있어요.' + (process.platform === 'darwin' ? ' 맥은 화면 기록 권한이 있어야 창 제목이 남아요(없으면 앱 이름만).' : ''),
+  });
+  return r.response === 0;
+}
+
+/** 하루 기억 시작: 30초마다 맨 앞 창 한 번(꺼져 있으면 아무것도 안 함), 날이 바뀌면 7일 지난 기록 지우기 */
+function startDayMemory(): void {
+  if (activityRecorder !== null || (process.platform !== 'win32' && process.platform !== 'darwin')) return;
+  let locked = false;
+  powerMonitor.on('lock-screen', () => (locked = true));
+  powerMonitor.on('unlock-screen', () => (locked = false));
+  powerMonitor.on('suspend', () => activityRecorder?.stop());
+  const recorder = new ActivityRecorder({
+    reader: () => (process.platform === 'win32' ? windowsForegroundReader() : macForegroundReader()),
+    write: (span) => {
+      try {
+        activityFiles.append(span);
+      } catch (error) {
+        appLog.record('main', `[하루 기억] 쓰기 실패 ${error instanceof Error ? error.message : String(error)}`);
+      }
+    },
+    idleSeconds: () => powerMonitor.getSystemIdleTime(),
+    locked: () => locked,
+    now: () => Date.now(),
+    settings: () => settings.dayMemory,
+  });
+  activityRecorder = recorder;
+  let day = localDay(Date.now());
+  activityFiles.prune(day);
+  const every = Number(process.env['RAUHA_DAY_MEMORY_TICK_MS']) || 30_000;
+  setInterval(() => {
+    const today = localDay(Date.now());
+    if (today !== day) {
+      day = today;
+      activityFiles.prune(today);
+    }
+    void recorder.tick();
+  }, every);
+  app.on('will-quit', () => recorder.stop());
 }
 
 /** 회의 정리에 넘길 내 이름 후보: git user.name + 연결한 GitHub 로그인 */

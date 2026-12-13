@@ -16,6 +16,8 @@ export interface WorkspaceFacts {
   readonly repoChanges: () => Promise<readonly DigestRepo[]>;
   /** since(YYYY-MM-DD)부터의 내 커밋·브랜치·커밋 안 한 변경 */
   readonly myCommits: (since: string) => Promise<readonly StandupRepo[]>;
+  /** 하루 기억(데스크톱): since 부터의 앱·창 제목 기록과 회의 노트 글(없으면 빈 글). my_commits 뒤에 붙는다 */
+  readonly dayLog?: ((since: string) => Promise<string>) | undefined;
   /** 할 일 탭의 끝나지 않은 할 일. 할 일 탭이 없는 화면이면 없다. */
   readonly openTodos?: (() => Promise<readonly string[]>) | undefined;
   /** 오늘(YYYY-MM-DD, 이 컴퓨터 시각) */

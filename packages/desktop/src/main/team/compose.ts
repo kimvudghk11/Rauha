@@ -230,6 +230,7 @@ export function composeSession(options: ComposeOptions, root: string, io: TeamIo
     repos: () => workspaceRepos,
     repoChanges,
     myCommits: (since) => standupLog(workspaceRepos, since),
+    ...(options.dayLog !== undefined ? { dayLog: options.dayLog } : {}),
     today: () => localDate(),
     repoStatus,
     search: searchRepos,

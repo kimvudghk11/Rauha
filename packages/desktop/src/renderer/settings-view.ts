@@ -42,6 +42,8 @@ export interface SettingsApi {
   onCharacterSet?: (id: string) => void;
   /** 진단 정보 복사(없으면 도움말 구역을 그리지 않는다) */
   diagnostics?: () => Promise<DiagnosticsResult>;
+  /** 하루 기억 보기·지우기(없으면 그 버튼을 그리지 않는다) */
+  dayMemory?: { today(): Promise<readonly string[]>; clear(): Promise<void>; open(): Promise<void> };
 }
 
 /** 초기화 시각을 "오늘 오후 3:20" 같은 짧은 글로(모르면 빈 글) */
@@ -284,6 +286,61 @@ export function buildSettings(api: SettingsApi, onLayout: (layout: 'A' | 'B' | '
         row('Shortcut (e.g. CommandOrControl+Shift+Space)', askKey),
         el('div', 'hint pad', 'Pressing the shortcut takes one picture of the screen under your mouse and opens a small question box. You see the picture before sending and can remove it. It is deleted when the answer is done.'),
         ...(mac ? [el('div', 'hint pad', SCREEN_PERMISSION_HINT)] : []),
+      ),
+    );
+
+    // 하루 기억: 맨 앞 창의 앱·제목(기본 끔). 켤 때 main 이 한 번 묻는다
+    const dayOn = el('input');
+    dayOn.type = 'checkbox';
+    dayOn.checked = s.dayMemory.enabled;
+    const dayTitles = el('input');
+    dayTitles.type = 'checkbox';
+    dayTitles.checked = s.dayMemory.titles;
+    const dayExcluded = el('textarea');
+    dayExcluded.rows = 3;
+    dayExcluded.placeholder = 'One app per line (e.g. KakaoTalk)';
+    dayExcluded.value = s.dayMemory.excluded.join('\n');
+    const saveDay = () =>
+      void api.update({ dayMemory: { enabled: dayOn.checked, titles: dayTitles.checked, excluded: dayExcluded.value.split('\n') } }).then((next) => {
+        dayOn.checked = next.dayMemory.enabled;
+        dayExcluded.value = next.dayMemory.excluded.join('\n');
+      });
+    dayOn.addEventListener('change', saveDay);
+    dayTitles.addEventListener('change', saveDay);
+    dayExcluded.addEventListener('change', saveDay);
+    const dayList = el('pre', 'hint pad day-log');
+    dayList.hidden = true;
+    const dayButtons = el('div', 'row-actions');
+    const dm = api.dayMemory;
+    if (dm !== undefined) {
+      const show = el('button', 'btn sm', "Today's log");
+      show.addEventListener('click', () =>
+        void dm.today().then((lines) => {
+          dayList.textContent = lines.length === 0 ? 'Nothing recorded today.' : lines.join('\n');
+          dayList.hidden = false;
+        }),
+      );
+      const clear = el('button', 'btn sm danger', 'Clear log');
+      clear.addEventListener('click', () => {
+        if (!confirm('Delete all day memory records on this computer?')) return;
+        void dm.clear().then(() => {
+          dayList.textContent = 'Deleted.';
+          dayList.hidden = false;
+        });
+      });
+      const open = el('button', 'btn sm', 'Open folder');
+      open.addEventListener('click', () => void dm.open());
+      dayButtons.append(show, clear, open);
+    }
+    page.appendChild(
+      section(
+        'Day memory',
+        row('Remember the app and window title in front (every 30 s)', dayOn),
+        row('Keep window titles (off: app names only)', dayTitles),
+        row('Apps to skip', dayExcluded),
+        el('div', 'hint pad', 'Kept on this computer for 7 days. No screenshots, keystrokes or web addresses. Private windows keep no title, password managers are skipped. When you ask for a standup or what you did today, rauha adds this log and your meeting notes to your git work.'),
+        dayButtons,
+        dayList,
       ),
     );
 

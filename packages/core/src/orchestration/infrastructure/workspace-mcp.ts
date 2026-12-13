@@ -113,7 +113,9 @@ export function workspaceToolHandlers(facts: WorkspaceFacts, seen: (paths: reado
     my_commits: (a) =>
       guarded(async () => {
         const since = WorkspaceToolInput.since(a['since']) ?? Standup.since(facts.today());
-        return Standup.block(since, await facts.myCommits(since));
+        const git = Standup.block(since, await facts.myCommits(since));
+        const day = await (facts.dayLog?.(since) ?? Promise.resolve('')).catch(() => '');
+        return day === '' ? git : `${git}\n\n${day}`;
       }),
   };
   const { openTodos, repoStatus, search, fileHistory, showCommit, ciRuns, ciLog, pastWork, companyNotes, dependencies, readSpreadsheet, addTodo, remember, keepRule } = facts;
@@ -223,7 +225,7 @@ const REPO = { repo: z.string().describe('One repository name from workspace_rep
 const SPECS: Readonly<Record<WorkspaceToolName, { readonly description: string; readonly shape: ZodRawShape }>> = {
   workspace_repos: { description: "Every repository in the user's workspace (rauha reads git directly): name, path, branch, latest commit, latest tag, CHANGELOG file.", shape: {} },
   repo_changes: { description: 'Recent commits (all authors, all branches, newest first), tags and the top of CHANGELOG for the chosen repositories (default: all). Use this instead of running git in each repository.', shape: { ...REPOS, ...SINCE } },
-  my_commits: { description: "The user's own commits (git user.email), branch and uncommitted file count in every repository since a day (default: last working day). For standups and daily reports.", shape: SINCE },
+  my_commits: { description: "The user's own commits (git user.email), branch and uncommitted file count in every repository since a day (default: last working day), plus, when the user turned on day memory, <day_log>: the apps and window titles that were in front and their meeting notes for the same days. For standups and daily reports: include the non-code work it shows (meetings, documents, threads) as written, without inventing details.", shape: SINCE },
   todo_list: { description: "Unfinished items in the user's rauha todo tab (card titles and unchecked checklist items).", shape: {} },
   repo_status: { description: 'For each repository: unpushed and unpulled commits, uncommitted files, stashes and recently used branches.', shape: REPOS },
   search_repos: {

@@ -33,7 +33,7 @@ export class Standup {
 
   static block(since: string, repos: readonly StandupRepo[]): string {
     const busy = repos.filter((r) => r.commits.length > 0 || r.dirty > 0);
-    const head = `<work_log since="${since}">\nrauha가 git 으로 모은 ${since} 이후 내 커밋과 지금 상태입니다. 이것만으로 쓰고, 여기 없는 일은 지어내지 마세요.`;
+    const head = `<work_log since="${since}">\nrauha가 git 으로 모은 ${since} 이후 내 커밋과 지금 상태입니다. 이것(뒤에 <day_log> 가 있으면 그것까지)만으로 쓰고, 여기 없는 일은 지어내지 마세요.`;
     if (busy.length === 0) return `${head}\n이 기간에 내 커밋과 커밋 안 한 변경이 없어요.\n</work_log>`;
     const sections = busy.map((r) => {
       const state = [r.branch !== null ? `브랜치 ${r.branch}` : null, r.dirty > 0 ? `커밋 안 한 변경 ${r.dirty}개` : null].filter((s) => s !== null).join(', ');

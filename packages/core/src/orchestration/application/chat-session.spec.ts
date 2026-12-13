@@ -538,7 +538,7 @@ describe('ChatSession — 질문', () => {
     await chat.handle('스탠드업 정리해줘');
     const msg = team.calls.find((c) => c.role === 'answerer')!.message;
     expect(msg).toContain('a1b2c3d');
-    expect(msg).not.toContain('<day_log');
+    expect(msg).not.toContain('<day_log since');
   });
 
   it('"투두 정리해줘"면 라우터 없이 사용자가 말한 것에서 할 일을 뽑아 넣고, 근거가 사용자 말에 없는 항목은 버린다', async () => {

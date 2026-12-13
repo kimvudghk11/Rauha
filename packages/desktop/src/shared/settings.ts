@@ -57,7 +57,19 @@ export interface Settings {
   readonly gitAccounts: readonly GitAccount[];
   /** 단축키로 화면을 찍어 떠 있는 질문 창에서 묻기(기본 켬) */
   readonly screenAsk: ScreenAskSettings;
+  /** 하루 기억: 맨 앞 창의 앱·제목을 이 PC 에 7일(기본 끔) */
+  readonly dayMemory: DayMemorySettings;
 }
+
+export interface DayMemorySettings {
+  readonly enabled: boolean;
+  /** 끄면 앱 이름만 */
+  readonly titles: boolean;
+  /** 기록하지 않을 앱 이름 */
+  readonly excluded: readonly string[];
+}
+
+const EXCLUDED_MAX = 50;
 
 export interface ScreenAskSettings {
   readonly enabled: boolean;
@@ -95,6 +107,7 @@ export const DEFAULT_SETTINGS: Settings = {
   models: ModelNames.defaults().toRecord(),
   gitAccounts: [],
   screenAsk: { enabled: true, shortcut: DEFAULT_ASK_SHORTCUT },
+  dayMemory: { enabled: false, titles: true, excluded: [] },
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -111,6 +124,18 @@ const folders = (v: unknown): string[] =>
 const screenAsk = (v: unknown, fallback: string): ScreenAskSettings => {
   const o = isObject(v) ? v : {};
   return { enabled: bool(o['enabled'], true), shortcut: parseShortcut(o['shortcut']) ?? fallback };
+};
+/** 하루 기억: 켜기·제목은 불린만, 제외 앱은 공백 지우고 대소문자 무시 겹침 없애고 50개까지 */
+const dayMemory = (v: unknown): DayMemorySettings => {
+  const o = isObject(v) ? v : {};
+  const seen = new Set<string>();
+  const excluded: string[] = [];
+  for (const e of Array.isArray(o['excluded']) ? o['excluded'] : []) {
+    if (typeof e !== 'string' || e.trim() === '' || seen.has(e.trim().toLowerCase())) continue;
+    seen.add(e.trim().toLowerCase());
+    excluded.push(e.trim().slice(0, 80));
+  }
+  return { enabled: bool(o['enabled'], false), titles: bool(o['titles'], true), excluded: excluded.slice(0, EXCLUDED_MAX) };
 };
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 
@@ -151,6 +176,7 @@ export function parseSettings(input: unknown): Settings {
     models: ModelSettingsDto.from(input['models']).toRecord(),
     gitAccounts: GitAccounts.from(input['gitAccounts']).list,
     screenAsk: screenAsk(input['screenAsk'], DEFAULT_SETTINGS.screenAsk.shortcut),
+    dayMemory: dayMemory(input['dayMemory']),
   };
 }
 

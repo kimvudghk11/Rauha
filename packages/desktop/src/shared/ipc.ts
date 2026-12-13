@@ -72,6 +72,10 @@ export const IPC = {
   /** 설정·첫 실행: 최근 작업 폴더가 디스크에 아직 있는지 / 목록에서 하나 빼기 */
   recentFoldersCheck: 'folder:recent-check',
   recentFoldersForget: 'folder:recent-forget',
+  /** 하루 기억: 오늘 기록 줄, 기록 지우기, 기록 폴더 열기 */
+  dayMemoryToday: 'day-memory:today',
+  dayMemoryClear: 'day-memory:clear',
+  dayMemoryOpen: 'day-memory:open',
   reposList: 'repos:list',
   /** git 탭: 함수 이름(고정 목록) + 레포 루트 + 인자를 한 채널로 보낸다 */
   gitCall: 'git:call',
@@ -250,6 +254,8 @@ export interface RauhaApi {
   recentFolderStatus(): Promise<Readonly<Record<string, boolean>>>;
   /** 최근 폴더 목록에서 하나를 뺀다(작업 폴더는 그대로) */
   forgetRecentFolder(path: string): Promise<Settings>;
+  /** 하루 기억: 오늘 기록("09:02–09:40 Slack · #dev" 줄들), 전부 지우기, 기록 폴더 열기 */
+  dayMemory: { today(): Promise<readonly string[]>; clear(): Promise<void>; open(): Promise<void> };
   listRepos(): Promise<readonly RepoRow[]>;
   /** git 탭: 앱이 아는 레포에서만 순수 git 명령을 돌린다(모델 호출 없음) */
   readonly git: GitApi;

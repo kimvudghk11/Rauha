@@ -199,3 +199,18 @@ describe('화면 보고 묻기 설정', () => {
     expect(kept.screenAsk).toEqual({ enabled: false, shortcut: 'Alt+Q' });
   });
 });
+
+describe('하루 기억 설정(dayMemory)', () => {
+  it('기본은 꺼짐, 제목은 남김, 제외 앱 없음', () => {
+    expect(parseSettings({}).dayMemory).toEqual({ enabled: false, titles: true, excluded: [] });
+    expect(DEFAULT_SETTINGS.dayMemory.enabled).toBe(false);
+  });
+  it('제외 앱은 줄마다 정리하고 겹침을 없앤다(50개까지)', () => {
+    const s = parseSettings({ dayMemory: { enabled: true, titles: false, excluded: [' KakaoTalk ', 'kakaotalk', '', 3, ...Array.from({ length: 60 }, (_, i) => `a${i}`)] } });
+    expect(s.dayMemory.enabled).toBe(true);
+    expect(s.dayMemory.titles).toBe(false);
+    expect(s.dayMemory.excluded[0]).toBe('KakaoTalk');
+    expect(s.dayMemory.excluded.filter((e) => e.toLowerCase() === 'kakaotalk')).toHaveLength(1);
+    expect(s.dayMemory.excluded.length).toBe(50);
+  });
+});
