@@ -1,3 +1,4 @@
+import { projectEnv } from '@rauha/core';
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { findOnPath } from './docker-bin.js';
@@ -63,7 +64,7 @@ const decode = (parts: Buffer[]): string => Buffer.concat(parts).toString('utf8'
 /** 진짜 docker 를 부르는 실행기. 셸을 거치지 않는다(spawn, 인자 배열). */
 export const runDocker: RunDocker = (args, options = {}) =>
   new Promise((resolve) => {
-    const cmd = dockerCommand(process.env, process.execPath);
+    const cmd = dockerCommand(projectEnv(), process.execPath);
     const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
     const out: Buffer[] = [];
     const err: Buffer[] = [];
@@ -116,7 +117,7 @@ export const runDocker: RunDocker = (args, options = {}) =>
 
 /** 진짜 docker 를 부르는 흐름 실행기(로그 따라가기). */
 export const streamDocker: StreamDocker = (args, on, options = {}) => {
-  const cmd = dockerCommand(process.env, process.execPath);
+  const cmd = dockerCommand(projectEnv(), process.execPath);
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   if (cmd.file === '') {
     queueMicrotask(() => on.end({ code: null, note: null, spawnCode: 'ENOENT', stderr: '' }));

@@ -24,7 +24,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nati
 import { trayView } from './platform/tray-menu.js';
 import { UnreadBadge } from '../shared/unread-badge.js';
 import { bitmapPixels, recolored, redDotBitmap, withNewBadge, withRedDot } from '../shared/red-dot.js';
-import { DefaultRuleSet, DefaultRulesDto, DomainError, askInterviewer, COMPANIES, companyOf, discoverRepos, draftBlog, draftCommit, draftPostings, draftResume, draftRule, evaluateCompany, extractStyle, INDUSTRY_ROLES, MarketDto, researchMarket, STAGES, LANGUAGE_POLICY_LABEL, type JobPosting, type Market, FileRuleStore, loadSecretPolicy, PromptLibrary, readPlanUsage, RuleBook, RuleBookDto, type PlanUsage, type TodoCard } from '@rauha/core';
+import { DefaultRuleSet, DefaultRulesDto, DomainError, askInterviewer, COMPANIES, companyOf, discoverRepos, draftBlog, draftCommit, draftPostings, draftResume, draftRule, evaluateCompany, extractStyle, INDUSTRY_ROLES, MarketDto, researchMarket, STAGES, LANGUAGE_POLICY_LABEL, type JobPosting, type Market, FileRuleStore, loadSecretPolicy, PromptLibrary, readPlanUsage, projectEnv, RuleBook, RuleBookDto, type PlanUsage, type TodoCard } from '@rauha/core';
 import { JobRunner } from '@rauha/core/jobs';
 import { replaceRule, ruleSizeError, type RuleView } from '../shared/rules-form.js';
 import { boardView, jobView, IPC, type ThreadLink, type ApprovalChoice, type DiagnosticsResult, type RepoRow, type SettingsPatch } from '../shared/ipc.js';
@@ -1342,7 +1342,7 @@ void app.whenReady().then(async () => {
     dataDir,
     home,
     platform: process.platform,
-    env: process.env,
+    env: projectEnv(),
     safeStorage,
     send: (channel, payload) => window?.webContents.send(channel, payload),
     beforeQuit: (handler) => app.on('before-quit', handler),
@@ -1407,7 +1407,7 @@ void app.whenReady().then(async () => {
   ipcMain.handle(CLAUDE_HISTORY_IPC.list, () => history.list());
   ipcMain.handle(CLAUDE_HISTORY_IPC.open, (_e, id: unknown) => history.open(id));
   // 바깥 AI(Kiro · Codex): 각 회사 CLI 를 실행만 한다. 로그인·토큰은 CLI 몫(rauha 는 읽지 않는다)
-  const externalAi = ExternalAiService.create({ platform: process.platform, env: process.env, fake: process.env['RAUHA_FAKE_TEAM'] !== undefined });
+  const externalAi = ExternalAiService.create({ platform: process.platform, env: projectEnv(), fake: process.env['RAUHA_FAKE_TEAM'] !== undefined });
   ipcMain.handle(EXTERNAL_AI_IPC.status, () => externalAi.status());
   ipcMain.handle(EXTERNAL_AI_IPC.ask, (_e, id: unknown, prompt: unknown) => externalAi.ask(id, prompt, currentWorkDir()));
   ipcMain.handle(EXTERNAL_AI_IPC.login, (_e, id: unknown, switchAccount: unknown) => externalAi.login(id, switchAccount === true));
@@ -1415,7 +1415,7 @@ void app.whenReady().then(async () => {
   ipcMain.handle(EXTERNAL_AI_IPC.install, (_e, id: unknown) => externalAi.install(id));
   // 이력서용 내 작업: 작업 폴더 레포들의 커밋 읽기(읽기만) · 커밋 제목과 숫자만으로 이력서 초안
   // clone 없이 GitHub 에서 읽기(gh CLI 여러 계정). 결과는 저장해 두고 My work·채용 검토실에 합친다
-  const githubWork = GithubWorkService.create({ platform: process.platform, env: process.env, cacheFile: join(dataDir, 'github-work.json') });
+  const githubWork = GithubWorkService.create({ platform: process.platform, env: projectEnv(), cacheFile: join(dataDir, 'github-work.json') });
   ipcMain.handle(MY_WORK_IPC.ghLogins, () => githubWork.logins());
   ipcMain.handle(MY_WORK_IPC.ghLogin, () => githubWork.login());
   ipcMain.handle(MY_WORK_IPC.ghScan, async (_e, force: unknown) => {

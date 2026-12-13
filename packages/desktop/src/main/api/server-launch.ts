@@ -37,14 +37,14 @@ export async function launchServer(root: string, how: ServerLaunch, baseUrl: str
 
   if (how.kind === 'compose') {
     const code = await new Promise<number>((resolve) => {
-      const child = spawn(how.command, { cwd: root, shell: true, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      const child = spawn(how.command, { cwd: root, shell: true, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: projectEnv() });
       child.stdout.on('data', keep);
       child.stderr.on('data', keep);
       child.on('error', () => resolve(-1));
       child.on('exit', (c) => resolve(c ?? -1));
     });
     const stop = async (): Promise<void> => {
-      if (how.stop !== null) await new Promise<void>((resolve) => spawn(how.stop!, { cwd: root, shell: true, windowsHide: true, stdio: 'ignore' }).on('exit', () => resolve()).on('error', () => resolve()));
+      if (how.stop !== null) await new Promise<void>((resolve) => spawn(how.stop!, { cwd: root, shell: true, windowsHide: true, stdio: 'ignore', env: projectEnv() }).on('exit', () => resolve()).on('error', () => resolve()));
     };
     if (code !== 0) return `docker compose 가 실패했어요(종료 코드 ${code}).${lastLine()}`;
     const deadline = Date.now() + timeoutMs;
