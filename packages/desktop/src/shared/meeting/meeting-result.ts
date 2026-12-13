@@ -32,7 +32,7 @@ export function meetingNoteMarkdown(s: MeetingSummary, transcript: MeetingTransc
     ...section('요약', s.summary.trim() === '' ? [] : [s.summary.trim()]),
     ...section('결정', s.decisions.map((d) => `- ${d}`)),
     ...section('내 할 일', s.myTasks.map((t) => `- [ ] ${taskLine(t)}`)),
-    ...section('다른 사람 할 일', s.othersTasks.map((t) => `- ${t.who}: ${t.text}`)),
+    ...section('다른 사람 할 일', s.othersTasks.map((t) => `- ${t.who}: ${taskLine(t)}`)),
     ...section('확인 필요', s.unsure.map((u) => `- ${u}`)),
     '## 받아쓴 글',
     '',

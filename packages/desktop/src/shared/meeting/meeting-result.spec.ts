@@ -8,7 +8,7 @@ const summary: MeetingSummary = {
   summary: '첫 줄\n둘째 줄\n셋째 줄\n넷째 줄',
   decisions: ['금요일 배포'],
   myTasks: [{ text: '보고서 쓰기', due: '금요일' }, { text: '리뷰', due: null }],
-  othersTasks: [{ who: '민수', text: 'API 문서' }],
+  othersTasks: [{ who: '민수', text: 'API 문서', due: '수요일' }],
   unsure: [],
 };
 
@@ -40,7 +40,7 @@ describe('회의 노트', () => {
     expect(md).not.toContain('## 결정');
     expect(md).not.toContain('## 확인 필요');
     expect(md).toContain('- [ ] 보고서 쓰기 (기한: 금요일)');
-    expect(md).toContain('- 민수: API 문서');
+    expect(md).toContain('- 민수: API 문서 (기한: 수요일)');
     expect(md.trimEnd().endsWith('나: 안녕하세요')).toBe(true);
   });
   it('붙여 넣은 기록은 원문 그대로 넣는다', () => {

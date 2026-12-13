@@ -15,7 +15,7 @@ describe('회의 정리 결과', () => {
   it('같은 일이 내 할 일과 남의 일에 함께 있으면 내 할 일에서 빼고 확인 필요로 옮긴다', () => {
     const s = MeetingSummaryDto.from({ ...base, myTasks: [{ text: 'API 문서' }], othersTasks: [{ who: '민수', text: 'API 문서' }] });
     expect(s.myTasks).toEqual([]);
-    expect(s.othersTasks).toEqual([{ who: '민수', text: 'API 문서' }]);
+    expect(s.othersTasks).toEqual([{ who: '민수', text: 'API 문서', due: null }]);
     expect(s.unsure).toContain('API 문서');
   });
   it('기한은 글일 때만 남긴다', () => {
@@ -23,7 +23,7 @@ describe('회의 정리 결과', () => {
     expect(s.myTasks.map((t) => t.due)).toEqual([null, '금요일', null]);
   });
   it('남의 일에 이름이 없으면 "누군가"로 둔다', () => {
-    expect(MeetingSummaryDto.from({ ...base, othersTasks: [{ text: '배포' }] }).othersTasks).toEqual([{ who: '누군가', text: '배포' }]);
+    expect(MeetingSummaryDto.from({ ...base, othersTasks: [{ text: '배포' }] }).othersTasks).toEqual([{ who: '누군가', text: '배포', due: null }]);
   });
   it('남의 일로 들어왔어도 맡은 사람이 내 이름 후보면 내 할 일로 옮긴다(기한은 괄호에서 꺼낸다)', () => {
     const s = MeetingSummaryDto.from(
@@ -34,10 +34,17 @@ describe('회의 정리 결과', () => {
       { text: '오류 메시지 수정', due: '금요일까지' },
       { text: '체크리스트', due: null },
     ]);
-    expect(s.othersTasks).toEqual([{ who: '민수', text: 'API 문서' }]);
+    expect(s.othersTasks).toEqual([{ who: '민수', text: 'API 문서', due: null }]);
   });
   it('제목 앞의 "회의:"는 뗀다(카드가 "회의: 회의: …"가 되지 않게)', () => {
     expect(MeetingSummaryDto.from({ ...base, title: '회의: 주간회의' }).title).toBe('주간회의');
+  });
+  it('다른 사람 할 일도 기한이 글이면 남긴다', () => {
+    const s = MeetingSummaryDto.from({ ...base, othersTasks: [{ who: '민수', text: 'API 문서', due: '수요일' }, { who: '지은', text: 'QA', due: 5 }] });
+    expect(s.othersTasks).toEqual([
+      { who: '민수', text: 'API 문서', due: '수요일' },
+      { who: '지은', text: 'QA', due: null },
+    ]);
   });
   it('객체가 아니면 MEETING_SUMMARY_FAILED', () => {
     expect(() => MeetingSummaryDto.from(null)).toThrow(expect.objectContaining({ code: 'MEETING_SUMMARY_FAILED' }));

@@ -6,7 +6,7 @@ export interface MeetingSummary {
   readonly summary: string;
   readonly decisions: readonly string[];
   readonly myTasks: readonly { readonly text: string; readonly due: string | null }[];
-  readonly othersTasks: readonly { readonly who: string; readonly text: string }[];
+  readonly othersTasks: readonly { readonly who: string; readonly text: string; readonly due: string | null }[];
   /** 누가 맡았는지 애매한 일: 내 할 일에 넣지 않고 확인 필요로 */
   readonly unsure: readonly string[];
 }
@@ -30,7 +30,7 @@ export const MEETING_SUMMARY_SCHEMA = {
     },
     othersTasks: {
       type: 'array',
-      items: { type: 'object', properties: { who: { type: 'string' }, text: { type: 'string' } }, required: ['who', 'text'] },
+      items: { type: 'object', properties: { who: { type: 'string' }, text: { type: 'string' }, due: { type: 'string', description: 'Deadline as said in the meeting, empty if none' } }, required: ['who', 'text'] },
     },
     unsure: { type: 'array', description: 'Tasks where it is not clear who took them', items: { type: 'string' } },
   },
@@ -72,15 +72,16 @@ export class MeetingSummaryDto {
     if (!isObject(output)) throw new DomainError('MEETING_SUMMARY_FAILED', 'Could not summarize the meeting.');
     const title = cut(line(output['title']).replace(/^회의\s*:\s*/u, ''), TITLE_MAX) || '회의';
     const summary = typeof output['summary'] === 'string' ? cut(output['summary'].trim(), SUMMARY_MAX) : '';
-    const othersTasks: { who: string; text: string }[] = [];
+    const othersTasks: { who: string; text: string; due: string | null }[] = [];
     const assignedToMe: { text: string; due: string }[] = [];
     for (const item of list(output['othersTasks'])) {
       if (!isObject(item)) continue;
       const text = line(item['text']);
       if (text === '' || othersTasks.some((o) => key(o.text) === key(text))) continue;
       const who = line(item['who']) || '누군가';
-      if (isMe(who, myNames)) assignedToMe.push(splitDue(text));
-      else othersTasks.push({ who, text });
+      const due = line(item['due']);
+      if (isMe(who, myNames)) assignedToMe.push(due === '' ? splitDue(text) : { text, due });
+      else othersTasks.push({ who, text, due: due === '' ? null : due });
     }
     const unsure = uniqueLines(output['unsure']);
     const fromModel = list(output['myTasks'])
