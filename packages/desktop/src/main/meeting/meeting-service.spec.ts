@@ -160,6 +160,32 @@ describe('회의 비서 흐름', () => {
     await svc.tick();
     expect(log.summarized.length).toBe(1);
   });
+  it('3시간이 지나면 알약에 끝내기를 부탁한다(남은 말을 보내고 끝내게), 부탁할 곳이 없으면 바로 끝낸다', async () => {
+    let asked = 0;
+    const withPill = setup({ requestFinish: () => (asked += 1) > 0 });
+    withPill.svc.start();
+    withPill.tick(MEETING_MAX_MS);
+    await withPill.svc.tick();
+    await withPill.svc.tick();
+    expect(asked).toBe(1);
+    expect(withPill.svc.view.state).toBe('recording');
+    const noPill = setup({ requestFinish: () => false });
+    noPill.svc.start();
+    await noPill.svc.segment('me', 0, SEC30);
+    noPill.tick(MEETING_MAX_MS);
+    await noPill.svc.tick();
+    expect(noPill.log.summarized.length).toBe(1);
+  });
+  it('부탁한 뒤 5초가 지나도 안 끝나면 그냥 끝낸다', async () => {
+    const t = setup({ requestFinish: () => true });
+    t.svc.start();
+    await t.svc.segment('me', 0, SEC30);
+    t.tick(MEETING_MAX_MS);
+    await t.svc.tick();
+    t.tick(5000);
+    await t.svc.tick();
+    expect(t.log.summarized.length).toBe(1);
+  });
   it('끝내는 중에 받아쓰던 조각도 받아쓴 뒤 정리한다', async () => {
     let release: () => void = () => undefined;
     const { svc, log } = setup({

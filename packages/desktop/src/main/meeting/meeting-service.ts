@@ -23,11 +23,15 @@ export interface MeetingServiceDeps {
   readonly firstModel?: string;
   /** 이 모델이 이미 올라와 있는지(내려받는 중에 처리한 조각은 속도 판단에서 뺀다) */
   readonly isReady?: (model: string) => boolean;
+  /** 알약에 "남은 소리를 보내고 끝내기"를 부탁한다. 알약이 없으면 false */
+  readonly requestFinish?: () => boolean;
 }
 
 export type { MeetingView };
 
 const SAMPLE_RATE = 16000;
+/** 알약에 끝내기를 부탁하고 이만큼 기다려도 안 끝나면 그냥 끝낸다 */
+const FINISH_WAIT_MS = 5000;
 
 export class MeetingService {
   private session = MeetingSession.idle();
@@ -35,6 +39,7 @@ export class MeetingService {
   private id: string | null = null;
   private failedId: string | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  private finishAskedAt: number | null = null;
 
   constructor(private readonly deps: MeetingServiceDeps) {
     this.pace = AsrPace.start(deps.firstModel ?? ASR_TURBO);
@@ -51,6 +56,7 @@ export class MeetingService {
     this.session = next;
     this.pace = AsrPace.start(this.deps.firstModel ?? ASR_TURBO);
     this.id = this.deps.newId();
+    this.finishAskedAt = null;
     this.deps.files.open(this.id);
     this.changed();
     return true;
@@ -77,11 +83,26 @@ export class MeetingService {
     return this.queue.then(() => undefined);
   }
 
-  /** 1초마다: 알약 글을 바꾸고, 3시간이 지났으면 끝낸다 */
+  /** 메뉴·한도에서 끝내기: 알약이 남은 말을 보내고 끝내게 부탁하고, 알약이 없으면 바로 끝낸다 */
+  async finish(): Promise<void> {
+    if (!this.session.isRecording || this.finishAskedAt !== null) return;
+    if (this.deps.requestFinish?.() === true) {
+      this.finishAskedAt = this.deps.now();
+      return;
+    }
+    await this.stop();
+  }
+
+  /** 1초마다: 알약 글을 바꾸고, 3시간이 지났으면 끝내고, 부탁한 끝내기가 늦으면 그냥 끝낸다 */
   async tick(): Promise<void> {
-    if (this.session.overLimit(this.deps.now())) {
-      this.deps.notify('회의가 3시간이 넘어 받아쓰기를 끝내고 정리할게요.');
+    const now = this.deps.now();
+    if (this.finishAskedAt !== null && now - this.finishAskedAt >= FINISH_WAIT_MS) {
       await this.stop();
+      return;
+    }
+    if (this.finishAskedAt === null && this.session.overLimit(now)) {
+      this.deps.notify('회의가 3시간이 넘어 받아쓰기를 끝내고 정리할게요.');
+      await this.finish();
       return;
     }
     if (this.session.isRecording) this.changed();
@@ -92,6 +113,7 @@ export class MeetingService {
     const id = this.id;
     if (next === this.session || id === null) return;
     this.session = next;
+    this.finishAskedAt = null;
     this.changed();
     // 이미 들어온 조각은 다 받아쓴 뒤에 정리한다
     await this.queue;
