@@ -185,10 +185,10 @@
 .md table { border-collapse: collapse; }
 .md th, .md td { padding: var(--s1) var(--s3); border: 1px solid var(--border2); text-align: left; }
 .md th { background: var(--input); color: var(--bright); font-weight: 600; }
-/* 표 칸 안 코드(파일:줄)는 하이픈마다 끊겨 세 줄이 됐다: 한 줄로 두고, 넘치면 표가 가로로 밀린다(.md-table 이 스크롤) */
-.md td .md-code { white-space: nowrap; }
-/* 좁아진 칸에서 숫자·낱말이 중간에서 끊겼다("675" → "67/5"): 칸 안은 띄어쓰기에서만 줄을 바꾼다 */
+/* 좁아진 칸에서 숫자·낱말이 중간에서 끊겼다("675" → "67/5"): 칸 안은 띄어쓰기에서만 줄을 바꾼다.
+   칸 안 코드는 한 줄로 고정하지 않는다: 고정하면 칸이 많은 표가 카드 밖으로 잘렸다(경로가 하이픈에서 줄바꿈되는 쪽이 낫다) */
 .md th, .md td { word-break: keep-all; overflow-wrap: normal; }
+.md td .md-code { overflow-wrap: anywhere; }
 .md th { white-space: nowrap; }
 .md .md-al-right { text-align: right; }
 .md .md-al-center { text-align: center; }
