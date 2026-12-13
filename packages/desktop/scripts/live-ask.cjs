@@ -79,6 +79,8 @@ async function run(win) {
       }
       const secs = Math.round((Date.now() - started) / 1000);
       await sleep(1500);
+      // 앱이 답을 붙인 뒤 스스로 머문 자리(긴 답이면 답의 시작이 보여야 한다)
+      await shot(`${n}-landed.png`);
       // 답 카드 맨 위부터 한 화면씩 내려가며 찍는다(많아야 5장)
       // 앱이 맨 아래로 붙이는 동작이 끝난 뒤에 올린다(바로 올리면 다시 맨 아래로 내려간다)
       for (let t = 0; t < 2; t++) {
