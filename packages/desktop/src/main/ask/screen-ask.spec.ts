@@ -54,7 +54,7 @@ describe('ScreenAsk', () => {
   it('단축키를 누르면 찍은 뒤에 창을 연다', async () => {
     const h = harness();
     await h.ask.trigger();
-    expect(h.calls).toEqual(['capture', 'open']);
+    expect(h.calls).toEqual(['hide', 'capture', 'open']);
     expect(h.opened[0]).toEqual({ capture: { kind: 'ok', thumb: 'data:x' }, state: { kind: 'idle' }, hasLast: false, fresh: true, question: null });
   });
 
@@ -136,5 +136,14 @@ describe('ScreenAsk 질문 글', () => {
     await h.ask.handle(ASK_IPC.submit, '둘째 질문', true);
     await h.ask.handle(ASK_IPC.lastAnswer);
     expect(h.updated.at(-1)?.question).toBe('첫 질문');
+  });
+});
+
+describe('ScreenAsk 다시 찍기', () => {
+  it('질문 창이 떠 있어도 찍기 전에 숨겨서 질문 창이 사진에 들어가지 않는다', async () => {
+    const h = harness();
+    await h.ask.trigger();
+    await h.ask.trigger();
+    expect(h.calls).toEqual(['hide', 'capture', 'open', 'hide', 'capture', 'open']);
   });
 });

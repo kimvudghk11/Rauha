@@ -49,6 +49,9 @@ export class ScreenAsk {
 
   /** 단축키: 먼저 찍고(질문 창이 사진에 안 들어가게) 빈 질문 창을 연다 */
   async trigger(): Promise<void> {
+    // 앞 질문 창이 떠 있으면 먼저 숨기고 한 박자 기다린다(질문 창이 사진에 찍히지 않게)
+    this.deps.panel.hide();
+    await new Promise((r) => setTimeout(r, 80));
     const shot = await this.deps.capture();
     this.draft = AskDraft.start(shot.outcome);
     this.jpeg = shot.jpeg;
