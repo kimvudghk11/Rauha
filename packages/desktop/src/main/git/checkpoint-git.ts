@@ -1,3 +1,4 @@
+import { projectEnv } from '@rauha/core';
 import { execFile } from 'node:child_process';
 import { lstat, mkdtemp, readFile, realpath, rm, rmdir, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -51,7 +52,7 @@ export function usablePath(path: string): boolean {
 /** 바이트를 그대로 주고받는 git(패치 파일은 글자 변환을 거치면 안 된다) */
 function rawGit(root: string, args: readonly string[], input?: Buffer): Promise<{ readonly code: number; readonly stdout: Buffer; readonly stderr: string }> {
   return new Promise((resolveRun, reject) => {
-    const child = execFile('git', ['-c', 'core.quotepath=false', '-c', 'core.fsmonitor=false', ...args], { cwd: root, windowsHide: true, maxBuffer: 256 * 1024 * 1024, encoding: 'buffer', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }, (error, stdout, stderr) => {
+    const child = execFile('git', ['-c', 'core.quotepath=false', '-c', 'core.fsmonitor=false', ...args], { cwd: root, windowsHide: true, maxBuffer: 256 * 1024 * 1024, encoding: 'buffer', env: projectEnv({ GIT_TERMINAL_PROMPT: '0' }) }, (error, stdout, stderr) => {
       const e = error as (NodeJS.ErrnoException & { code?: number | string }) | null;
       if (e !== null && typeof e.code === 'string') return reject(new Error(e.code === 'ENOENT' ? 'git was not found. Check that git is installed.' : e.message));
       resolveRun({ code: e === null ? 0 : Number(e.code ?? 1), stdout: stdout as Buffer, stderr: (stderr as Buffer).toString('utf8') });

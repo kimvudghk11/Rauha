@@ -1,3 +1,4 @@
+import { projectEnv } from '@rauha/core';
 import { execFile } from 'node:child_process';
 import type { GitErrorCode } from '../../shared/git-api.js';
 
@@ -28,7 +29,7 @@ export function runGit(root: string, args: readonly string[], input?: string, ex
     const child = execFile(
       'git',
       ['-c', 'core.quotepath=false', '-c', 'core.fsmonitor=false', ...args],
-      { cwd: root, windowsHide: true, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_MERGE_AUTOEDIT: 'no', ...extraEnv } },
+      { cwd: root, windowsHide: true, maxBuffer: 64 * 1024 * 1024, env: projectEnv({ GIT_TERMINAL_PROMPT: '0', GIT_MERGE_AUTOEDIT: 'no', ...extraEnv }) },
       (error, stdout, stderr) => {
         const e = error as (NodeJS.ErrnoException & { code?: number | string }) | null;
         if (e !== null && typeof e.code === 'string') return reject(new GitFailure('FAILED', e.code === 'ENOENT' ? 'git was not found. Check that git is installed.' : e.message));

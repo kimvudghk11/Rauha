@@ -1,3 +1,4 @@
+import { projectEnv } from '@rauha/core';
 import { execFile, spawn } from 'node:child_process';
 import type { ServerLaunch } from '../../shared/api-auto.js';
 import type { StartedServer } from './auto-api-check.js';
@@ -55,7 +56,7 @@ export async function launchServer(root: string, how: ServerLaunch, baseUrl: str
     return `${Math.round(timeoutMs / 1000)}초 안에 ${baseUrl} 가 응답하지 않았어요.${lastLine()}`;
   }
 
-  const child = spawn(how.command, { cwd: root, shell: true, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BROWSER: 'none' } });
+  const child = spawn(how.command, { cwd: root, shell: true, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'], env: projectEnv({ BROWSER: 'none' }) });
   child.stdout?.on('data', keep);
   child.stderr?.on('data', keep);
   let exited: number | null = null;

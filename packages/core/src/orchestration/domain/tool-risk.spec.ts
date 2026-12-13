@@ -353,3 +353,38 @@ describe('ToolRisk — 클라우드 비용 조회(재무·회계부)', () => {
     expect(bash('aws ce create-anomaly-monitor --anomaly-monitor file://m.json')).toBe('ask');
   });
 });
+
+describe('ToolRisk 환경변수 속 로그인 토큰', () => {
+  const ps = (command: string) => ToolRisk.assess('PowerShell', { command }, ROOT).decision;
+
+  it.each([
+    'env',
+    'printenv',
+    'env | grep -i token',
+    'printenv CLAUDE_CODE_OAUTH_TOKEN',
+    'echo $CLAUDE_CODE_OAUTH_TOKEN',
+    'echo "key=${ANTHROPIC_API_KEY}"',
+    'export -p',
+    'declare -x',
+    'cat /proc/self/environ',
+    'node -e "console.log(process.env)"',
+    'node -p process.env.CLAUDE_CODE_OAUTH_TOKEN',
+  ])('환경 전체나 토큰 값을 꺼내 보이는 명령은 묻는다: %s', (command) => {
+    expect(bash(command)).toBe('ask');
+  });
+
+  it.each(['Get-ChildItem env:', 'gci Env:\\','echo $env:ANTHROPIC_AUTH_TOKEN', '[Environment]::GetEnvironmentVariables()'])('PowerShell 에서도 묻는다: %s', (command) => {
+    expect(ps(command)).toBe('ask');
+  });
+
+  it.each([
+    'printenv PATH',
+    'echo $HOME',
+    'env NODE_ENV=test npm test',
+    'grep -rn CLAUDE_CODE_OAUTH_TOKEN src',
+    'rg "ANTHROPIC_API_KEY" packages',
+    'node -e "console.log(process.env.NODE_ENV)"',
+  ])('이름을 찾거나 다른 변수를 보는 것은 묻지 않는다: %s', (command) => {
+    expect(bash(command)).toBe('allow');
+  });
+});

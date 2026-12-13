@@ -266,9 +266,39 @@ function worst(verdicts: readonly ToolVerdict[]): ToolVerdict {
   return verdicts.reduce((acc, next) => (RANK[next.decision] > RANK[acc.decision] || (RANK[next.decision] === RANK[acc.decision] && next.firm === true && acc.firm !== true) ? next : acc), ALLOW);
 }
 
+/** Claude 로그인·API 토큰이 들 수 있는 환경변수 */
+const SECRET_ENV = 'CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN';
+const REVEAL_ENV = '환경변수 보기: Claude 로그인 토큰 같은 값이 대화에 나올 수 있어요';
+/** 명령 글 전체에서 토큰 값을 펼치거나 환경 전체를 꺼내는 꼴(이름만 검색하는 grep·rg 는 해당하지 않는다) */
+const RAW_REVEALS = [
+  new RegExp(`\\$\\{?(${SECRET_ENV})\\b`),
+  new RegExp(`\\$env:(${SECRET_ENV})\\b`, 'i'),
+  new RegExp(`%(${SECRET_ENV})%`, 'i'),
+  /\/proc\/[^\s/]+\/environ\b/,
+  /\[(System\.)?Environment\]::GetEnvironmentVariables?\b/i,
+];
+/** node·bun·deno 로 코드를 돌릴 때만 보는 꼴: process.env 전체, 또는 토큰 변수 */
+const RUNS_JS = /\b(node|bun|deno)\b[^|;&\n]*\s(-e|-p|--eval|--print|eval)\b/;
+const JS_REVEALS = [/process\.env(?![\w.[])/, new RegExp(`process\\.env(\\.|\\[['"])(${SECRET_ENV})\\b`)];
+
+function revealsSecretEnv(command: string): boolean {
+  return RAW_REVEALS.some((r) => r.test(command)) || (RUNS_JS.test(command) && JS_REVEALS.some((r) => r.test(command)));
+}
+
+/** 환경 전체를 늘어놓는 명령(env·printenv·export -p·Get-ChildItem env: …)이거나 토큰 변수 하나를 꺼내는 printenv */
+function dumpsEnvironment(program: string, args: readonly string[]): boolean {
+  if (program === 'printenv') return args.filter((a) => !a.startsWith('-')).length === 0 || args.some((a) => new RegExp(`^(${SECRET_ENV})$`).test(a));
+  if (program === 'env') return args.every((a) => a.startsWith('-') || /^[A-Za-z_]\w*=/.test(a));
+  if (program === 'export' || program === 'declare' || program === 'typeset') return args.length === 0 || args.every((a) => /^-[a-zA-Z]*[px][a-zA-Z]*$/.test(a));
+  if (program === 'set') return args.length === 0;
+  if (['get-childitem', 'gci', 'dir', 'ls', 'get-item', 'gi'].includes(program)) return args.some((a) => /^env:/i.test(a));
+  return false;
+}
+
 function assessSegment(words: readonly string[], intent: GitPublishIntent): ToolVerdict {
   const program = programName(words[0] as string);
   const args = words.slice(1);
+  if (dumpsEnvironment(program, args)) return ask(REVEAL_ENV);
 
   // 감싸는 프로그램(bash -c, cmd /c, xargs …)은 옵션을 건너뛰고 나머지를 명령으로 다시 본다.
   // 옵션 값(timeout 30, nice -n 5)이 끼어 있어도 놓치지 않게 뒤쪽 어느 단어부터든 명령으로 읽어 본다.
@@ -349,7 +379,7 @@ export class ToolRisk {
     if (tool === 'Bash' || tool === 'PowerShell') {
       const command = input['command'];
       if (typeof command !== 'string') return ALLOW;
-      return worst([GIT_INTERNALS.test(command) ? ask('.git 안쪽(hooks·설정)을 건드리는 명령') : ALLOW, ...segments(command).map((words) => assessSegment(words, intent))]);
+      return worst([GIT_INTERNALS.test(command) ? ask('.git 안쪽(hooks·설정)을 건드리는 명령') : ALLOW, revealsSecretEnv(command) ? ask(REVEAL_ENV) : ALLOW, ...segments(command).map((words) => assessSegment(words, intent))]);
     }
     return ALLOW;
   }

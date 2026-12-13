@@ -1,3 +1,4 @@
+import { projectEnv } from './project-env.js';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { readdir, readFile, rm } from 'node:fs/promises';
@@ -398,7 +399,7 @@ export function runShell(command: string, cwd: string, timeoutMs: number): Promi
     const child = spawn(command, {
       cwd,
       shell: true,
-      env: { ...process.env, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' },
+      env: projectEnv({ CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' }),
       windowsHide: true,
     });
     let output = '';
