@@ -72,6 +72,14 @@ export class MeetingWindow {
     if (this.pasteWin !== null && !this.pasteWin.isDestroyed()) this.pasteWin.close();
   }
 
+  /** 알약에 끝내기를 부탁한다(남은 소리를 보내고 끝낸다). 알약이 없으면 false */
+  requestFinish(): boolean {
+    const w = this.pill;
+    if (w === null || w.isDestroyed() || w.webContents.isLoading()) return false;
+    w.webContents.send(MEETING_IPC.finish);
+    return true;
+  }
+
   update(view: MeetingView): void {
     this.last = view;
     const w = this.pill;

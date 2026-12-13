@@ -1939,10 +1939,21 @@ function meetingMenuItems(): MenuItemConstructorOptions[] {
   return meetingMenu(meeting?.view ?? null).map((i): MenuItemConstructorOptions => {
     if (i.kind === 'label') return { label: i.label, enabled: false };
     if (i.kind === 'start') return { label: i.label, click: () => void beginMeeting() };
-    if (i.kind === 'stop') return { label: i.label, click: () => void meeting?.stop() };
+    if (i.kind === 'stop') return { label: i.label, click: () => finishMeeting() };
     if (i.kind === 'paste') return { label: i.label, click: () => meetingWindow?.openPaste() };
     return { label: i.label, click: () => { const id = meeting?.view.failedId; if (id != null) void meeting?.retry(id); } };
   });
+}
+
+/** 메뉴에서 회의 끝내기: 알약이 남은 소리를 보내고 끝내게 하고, 5초 안에 안 끝나면 그냥 끝낸다 */
+function finishMeeting(): void {
+  if (meetingWindow?.requestFinish() !== true) {
+    void meeting?.stop();
+    return;
+  }
+  setTimeout(() => {
+    if (meeting?.view.state === 'recording') void meeting.stop();
+  }, 5000);
 }
 
 /** 회의 받아쓰기 시작: 처음 한 번은 참석자에게 알리라는 안내 */

@@ -14,6 +14,8 @@ export const MEETING_IPC = {
   cancel: 'meeting:cancel',
   /** main → 창: 보일 것 */
   view: 'meeting:view',
+  /** main → 알약: 남은 소리를 보내고 끝내기(메뉴에서 끝낼 때 마지막 말을 잃지 않게) */
+  finish: 'meeting:finish',
 } as const;
 
 export const isMeetingChannel = (channel: string): boolean => channel.startsWith('meeting:');
@@ -30,4 +32,5 @@ export interface MeetingBridge {
   paste(text: string): void;
   cancel(): void;
   onView(listener: (view: MeetingView) => void): void;
+  onFinish(listener: () => void): void;
 }

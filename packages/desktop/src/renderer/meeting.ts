@@ -86,11 +86,13 @@ function pill(): void {
   const dot = el('span', 'meet-dot');
   const text = el('span', 'meet-text', '● 회의 받아쓰는 중');
   const stop = el('button', 'btn sm meet-stop', '끝내기');
-  stop.addEventListener('click', () => {
+  const finish = (): void => {
     stop.disabled = true;
     stopCapture(true);
     meeting.stop();
-  });
+  };
+  stop.addEventListener('click', finish);
+  meeting.onFinish(finish);
   box.append(dot, text, stop);
   root.append(box);
   meeting.onView((v: MeetingView) => {

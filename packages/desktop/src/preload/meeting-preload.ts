@@ -11,6 +11,7 @@ const bridge: MeetingBridge = {
   stop: () => ipcRenderer.send(MEETING_IPC.stop),
   paste: (text) => ipcRenderer.send(MEETING_IPC.paste, String(text).slice(0, 400_000)),
   cancel: () => ipcRenderer.send(MEETING_IPC.cancel),
+  onFinish: (listener) => void ipcRenderer.on(MEETING_IPC.finish, () => listener()),
   onView: (listener) => void ipcRenderer.on(MEETING_IPC.view, (_e, view: MeetingView) => listener(view)),
 };
 contextBridge.exposeInMainWorld('meeting', bridge);
