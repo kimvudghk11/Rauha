@@ -21,6 +21,8 @@ export interface MeetingServiceDeps {
   readonly now: () => number;
   readonly newId: () => string;
   readonly firstModel?: string;
+  /** 이 모델이 이미 올라와 있는지(내려받는 중에 처리한 조각은 속도 판단에서 뺀다) */
+  readonly isReady?: (model: string) => boolean;
 }
 
 export type { MeetingView };
@@ -65,9 +67,10 @@ export class MeetingService {
     if (!this.session.isRecording || id === null) return Promise.resolve();
     const run = this.queue.then(async () => {
       const model = this.pace.model;
+      const warm = this.deps.isReady?.(model) ?? true;
       const began = this.deps.now();
       const text = await this.deps.transcribe(model, samples);
-      this.pace = this.pace.record((samples.length / SAMPLE_RATE) * 1000, this.deps.now() - began);
+      if (warm) this.pace = this.pace.record((samples.length / SAMPLE_RATE) * 1000, this.deps.now() - began);
       this.deps.files.append(id, { speaker, atMs: offsetMs, text });
     });
     this.queue = run.catch(() => undefined);

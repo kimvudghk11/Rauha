@@ -18,13 +18,14 @@ import { HiringHistory } from '../shared/hiring-history.js';
 import { scanMyWork, scanRepoStacks } from './git/my-work-service.js';
 import { GithubWorkService, type RemoteWork } from './github/github-work-service.js';
 import { accessSync, constants as fsConstants, existsSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, safeStorage, screen, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
 import { trayView } from './platform/tray-menu.js';
 import { UnreadBadge } from '../shared/unread-badge.js';
 import { bitmapPixels, recolored, redDotBitmap, withNewBadge, withRedDot } from '../shared/red-dot.js';
-import { DefaultRuleSet, DefaultRulesDto, DomainError, askInterviewer, COMPANIES, companyOf, discoverRepos, draftBlog, draftCommit, draftPostings, draftResume, draftRule, evaluateCompany, extractStyle, INDUSTRY_ROLES, MarketDto, researchMarket, STAGES, LANGUAGE_POLICY_LABEL, type JobPosting, type Market, FileRuleStore, loadSecretPolicy, PromptLibrary, readPlanUsage, projectEnv, RuleBook, RuleBookDto, type PlanUsage, type TodoCard } from '@rauha/core';
+import { DefaultRuleSet, DefaultRulesDto, DomainError, summarizeMeeting, type MeetingSummary, askInterviewer, COMPANIES, companyOf, discoverRepos, draftBlog, draftCommit, draftPostings, draftResume, draftRule, evaluateCompany, extractStyle, INDUSTRY_ROLES, MarketDto, researchMarket, STAGES, LANGUAGE_POLICY_LABEL, type JobPosting, type Market, FileRuleStore, loadSecretPolicy, PromptLibrary, readPlanUsage, projectEnv, RuleBook, RuleBookDto, type PlanUsage, type TodoCard } from '@rauha/core';
 import { JobRunner } from '@rauha/core/jobs';
 import { replaceRule, ruleSizeError, type RuleView } from '../shared/rules-form.js';
 import { boardView, jobView, IPC, type ThreadLink, type ApprovalChoice, type DiagnosticsResult, type RepoRow, type SettingsPatch } from '../shared/ipc.js';
@@ -66,6 +67,14 @@ import { AskPanel } from './ask/ask-panel.js';
 import { ScreenAsk } from './ask/screen-ask.js';
 import { captureCursorDisplay, openScreenPermissionSettings } from './ask/screen-capture.js';
 import { ASK_IPC, isAskChannel } from '../shared/ask-ipc.js';
+import { isMeetingChannel } from '../shared/meeting-ipc.js';
+import { meetingMenu } from '../shared/meeting/meeting-menu.js';
+import type { MeetingView } from '../shared/meeting/meeting-view.js';
+import { MeetingFiles } from './meeting/meeting-files.js';
+import { MeetingService } from './meeting/meeting-service.js';
+import { MeetingWindow } from './meeting/meeting-window.js';
+import { registerMeetingIpc } from './meeting/meeting-ipc-main.js';
+import { LocalTranscriber } from './voice/local-transcriber.js';
 import type { CaptureOutcome } from '../shared/screen-ask.js';
 import { withAttachments } from '../shared/file-mention.js';
 import type { CodeFiles } from './code/code-files.js';
@@ -151,12 +160,16 @@ let deskDelfi: DeskDelfi | null = null;
 /** 단축키로 화면을 찍어 묻는 떠 있는 질문 창(앱이 준비되면 만든다) */
 let askPanel: AskPanel | null = null;
 let screenAsk: ScreenAsk | null = null;
+/** 회의 비서(받아쓰기 → 요약 + 내 할 일). 앱이 준비되면 만든다 */
+let meeting: MeetingService | null = null;
+let meetingWindow: MeetingWindow | null = null;
 
 // 모든 IPC(handle·on)는 우리 창의 최상위 앱 화면에서 온 것만 받는다. 이 아래에서 등록하는 채널(다른 파일이 ipcMain 을 받아 등록하는 것 포함)이 모두 해당된다.
 // 'pet:' 통로는 바탕화면 델피 창에서 온 것만 받는다(그 창은 다른 통로를 쓸 수 없다).
 guardIpcMain(ipcMain, (event, channel) => {
   if (isPetChannel(channel)) return deskDelfi?.isSender(event) === true;
   if (isAskChannel(channel)) return askPanel?.isSender(event) === true;
+  if (isMeetingChannel(channel)) return meetingWindow?.isSender(event) === true;
   const e = event as IpcMainInvokeEvent;
   const frame = e.senderFrame ?? null;
   return isTrustedSender({ fromWindow: window !== null && e.sender === window.webContents, frameUrl: frame?.url, isTopFrame: frame !== null && frame.parent === null }, window?.webContents.getURL() ?? '');
@@ -863,14 +876,16 @@ function drawTray(jobs: readonly { id: string; request: string; status: 'queued'
   if (tray === null) return;
   const view = trayView({ jobs: list.map((j) => ({ id: j.id, request: j.request, status: j.status })), pending: approvals.pending().length, usage: usage.current().plan, now: new Date() });
   const marked = UnreadBadge.trayMarked(unread, list);
-  const key = JSON.stringify({ view, unread, marked, dark: nativeTheme.shouldUseDarkColors, delfi: [deskDelfi?.visible, deskDelfi?.micOn] });
+  const key = JSON.stringify({ view, unread, marked, dark: nativeTheme.shouldUseDarkColors, delfi: [deskDelfi?.visible, deskDelfi?.micOn], meeting: meetingMenu(meeting?.view ?? null) });
   if (key === trayKey) return;
   trayKey = key;
+  // 회의 받아쓰는 동안은 빨간 점(받아쓰는 줄 모르는 때가 없게)
+  const recordingMeeting = meeting?.view.state === 'recording';
   // 맥은 카톡처럼 아이콘 오른쪽 위에 빨간 N(안 본 것이 있거나 일하는 동안), 옆 글자는 붙이지 않는다. Windows 는 안 본 것이 있을 때 빨간 점.
   if (process.platform === 'darwin') {
     tray.setTitle('');
-    tray.setImage(marked ? macTrayIconWithBadge() : trayIcon());
-  } else tray.setImage(unread > 0 ? trayIconWithDot() : trayIcon());
+    tray.setImage(marked || recordingMeeting ? macTrayIconWithBadge() : trayIcon());
+  } else tray.setImage(unread > 0 || recordingMeeting ? trayIconWithDot() : trayIcon());
   tray.setToolTip(view.tooltip);
   const items = view.items.map((i): MenuItemConstructorOptions => {
     if (i.kind === 'label') return { label: i.text, enabled: false };
@@ -880,6 +895,8 @@ function drawTray(jobs: readonly { id: string; request: string; status: 'queued'
     if (i.kind === 'separator') return { type: 'separator' };
     return { role: 'quit', label: 'rauha 종료' };
   });
+  const meetingItems = meetingMenuItems();
+  if (meetingItems.length > 0) items.splice(Math.max(0, items.findIndex((i) => i.role === 'quit')), 0, ...meetingItems, { type: 'separator' });
   const desk = deskDelfi;
   if (desk !== null) {
     const at = Math.max(0, items.findIndex((i) => i.role === 'quit'));
@@ -1760,6 +1777,13 @@ void app.whenReady().then(async () => {
     return job;
   }
   startScreenAsk(submitWithImages);
+  // 회의 정리: Sonnet 한 번(확인용 가짜 팀에서는 모델을 부르지 않는다)
+  startMeeting(async (transcript, pasted) => {
+    if (process.env['RAUHA_FAKE_TEAM'] !== undefined && process.env['RAUHA_MEETING_TEST'] === undefined)
+      return { title: '시험 회의', summary: '시험 요약', decisions: [], myTasks: [{ text: '시험 할 일', due: null }], othersTasks: [], unsure: [] };
+    const profile = (await profileResolver(home, settings.account))(currentWorkDir());
+    return summarizeMeeting(transcript, myNames(), pasted, { ...(process.env as Record<string, string>), ...profile.agentEnv(home) }, claudeExecutable(), undefined, settings.models.sonnet);
+  });
   // 한도 풀리면 다시 맡기기: rauha 가 켜져 있는 동안만(앱을 끄면 예약도 사라진다). 30초마다 때가 됐는지 본다
   let limitRetries = LimitRetries.empty();
   const sendRetries = () => window?.webContents.send(IPC.retries, limitRetries.view());
@@ -1899,6 +1923,141 @@ function startScreenAsk(submit: (text: string, uploads: readonly ImageUpload[]) 
   if (testQuestion !== undefined) void screenAskSelfTest(screenAsk, panel, testQuestion);
 }
 
+/** 회의 정리에 넘길 내 이름 후보: git user.name + 연결한 GitHub 로그인 */
+function myNames(): string[] {
+  let gitName = '';
+  try {
+    gitName = execFileSync('git', ['config', '--global', 'user.name'], { encoding: 'utf8', timeout: 3000, windowsHide: true }).trim();
+  } catch {
+    // git 이 없거나 이름을 정하지 않았다
+  }
+  return [...new Set([gitName, ...GitAccounts.from(settings.gitAccounts).logins].filter((n) => n !== ''))];
+}
+
+/** 트레이·델피 메뉴의 회의 항목 */
+function meetingMenuItems(): MenuItemConstructorOptions[] {
+  return meetingMenu(meeting?.view ?? null).map((i): MenuItemConstructorOptions => {
+    if (i.kind === 'label') return { label: i.label, enabled: false };
+    if (i.kind === 'start') return { label: i.label, click: () => void beginMeeting() };
+    if (i.kind === 'stop') return { label: i.label, click: () => void meeting?.stop() };
+    if (i.kind === 'paste') return { label: i.label, click: () => meetingWindow?.openPaste() };
+    return { label: i.label, click: () => { const id = meeting?.view.failedId; if (id != null) void meeting?.retry(id); } };
+  });
+}
+
+/** 회의 받아쓰기 시작: 처음 한 번은 참석자에게 알리라는 안내 */
+async function beginMeeting(): Promise<void> {
+  if (meeting === null || meeting.view.state !== 'idle') return;
+  const seen = join(dataDir, 'meetings', '.notice-seen');
+  if (!existsSync(seen) && !isAutomatedRun(process.env)) {
+    const r = await dialog.showMessageBox({
+      type: 'info',
+      buttons: ['시작', '취소'],
+      defaultId: 0,
+      cancelId: 1,
+      title: '회의 받아쓰기',
+      message: '참석자에게 받아쓴다고 알려 주세요.',
+      detail: '내 목소리(마이크)와 컴퓨터 소리를 이 컴퓨터 안에서만 받아써요. 녹음 파일은 남기지 않고, 받아쓴 글만 남아요. 받아쓰는 동안은 화면 위에 표시가 떠 있어요.',
+    });
+    if (r.response !== 0) return;
+    mkdirSync(dirname(seen), { recursive: true });
+    writeFileSync(seen, new Date().toISOString());
+  }
+  meeting.start();
+}
+
+/** 회의 비서: 받아쓰기(로컬 Whisper) → 끝나면 정리 → 할 일 카드 + 기록 */
+function startMeeting(summarize: (transcript: string, pasted: boolean) => Promise<MeetingSummary>): void {
+  if (meeting !== null) return;
+  const files = new MeetingFiles(join(dataDir, 'meetings'));
+  const modelDir = join(app.getPath('userData'), 'voice-models');
+  const transcribers = new Map<string, LocalTranscriber>();
+  const transcriber = (model: string): LocalTranscriber => {
+    let t = transcribers.get(model);
+    if (t === undefined) {
+      t = new LocalTranscriber(modelDir, (state, detail) => appLog.record('main', `[회의] 받아쓰기 ${model} ${state}${detail === undefined ? '' : ` ${detail}`}`), model);
+      transcribers.set(model, t);
+    }
+    return t;
+  };
+  const tell = (text: string): void => {
+    appLog.record('main', `[회의] ${text}`);
+    if (deskDelfi !== null && deskDelfi.visible) deskDelfi.tell(text);
+    else if (Notification.isSupported()) new Notification({ title: '회의 비서', body: text }).show();
+  };
+  let wasRecording = false;
+  let timer: NodeJS.Timeout | null = null;
+  const win = new MeetingWindow({ preload: join(__dirname, 'meeting-preload.cjs'), page: join(__dirname, 'renderer', 'meeting.html'), recording: () => meeting?.view.state === 'recording' });
+  meetingWindow = win;
+  win.install();
+  meeting = new MeetingService({
+    files,
+    transcribe: (model, samples) => transcriber(model).transcribe(samples),
+    isReady: (model) => transcriber(model).state === 'ready',
+    summarize,
+    addTodo: async (card) => {
+      const r = await todoService.apply({ kind: 'add', title: card.title, note: card.note, checklist: card.checklist.map((text) => ({ id: randomUUID(), text, done: false })) });
+      if (!r.ok) throw new Error(r.error);
+    },
+    addNote: async (title, summary, notePath) => {
+      const at = new Date().toISOString();
+      await recordService.capture({ id: `meeting-${randomUUID()}`, request: title, result: summary, status: 'done', stopReason: null, roles: ['회의 비서'], stages: ['받아쓰기', '정리'], queuedAt: at, endedAt: at, repo: null, files: [notePath], approvals: [], direction: null });
+    },
+    onChange: (view: MeetingView) => {
+      win.update(view);
+      const recording = view.state === 'recording';
+      if (recording !== wasRecording) {
+        wasRecording = recording;
+        deskDelfi?.pauseForMeeting(recording);
+        if (recording) {
+          win.openPill();
+          timer = setInterval(() => void meeting?.tick(), 1000);
+        } else {
+          if (timer !== null) clearInterval(timer);
+          timer = null;
+        }
+      }
+      if (view.state === 'idle') win.closePill();
+      refreshTray();
+    },
+    notify: tell,
+    now: () => Date.now(),
+    newId: () => `${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}-${randomUUID().slice(0, 8)}`,
+  });
+  registerMeetingIpc(ipcMain, () => meeting, () => meetingWindow, (line) => appLog.record('main', `[회의] ${line}`));
+  refreshTray();
+  // 지난번에 정리하지 못하고 남은 회의가 있으면 묻는다
+  const left = files.unfinished();
+  if (left.length > 0 && !isAutomatedRun(process.env)) {
+    void dialog
+      .showMessageBox({ type: 'question', buttons: ['정리하기', '나중에'], defaultId: 0, cancelId: 1, title: '회의 비서', message: `정리하지 못한 회의가 ${left.length}개 있어요. 정리할까요?`, detail: '받아쓴 글로 요약과 내 할 일을 만들어요.' })
+      .then(async (r) => {
+        if (r.response !== 0) return;
+        for (const id of left) await meeting?.retry(id);
+      });
+  }
+  const testWav = process.env['RAUHA_MEETING_TEST'];
+  if (testWav !== undefined) void meetingSelfTest(testWav);
+}
+
+/** 확인용: RAUHA_MEETING_TEST=회의.wav(16kHz 모노) 면 그 소리를 30초씩 "상대" 조각으로 넣고 끝내기까지 돈다. 알약·결과를 데이터 폴더에 남긴다 */
+async function meetingSelfTest(file: string): Promise<void> {
+  const log = (text: string) => appLog.record('main', `[회의 시험] ${text}`);
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  await wait(4000);
+  const samples = readWav16k(readFileSync(file));
+  if (samples === null || meeting === null) return log('소리 읽기 실패');
+  meeting.start();
+  await wait(2500);
+  await writeFile(join(dataDir, 'meeting-pill.png'), (await meetingWindow?.snapshot()) ?? Buffer.alloc(0)).catch(() => undefined);
+  const chunk = 16000 * 30;
+  const started = Date.now();
+  for (let at = 0; at < samples.length; at += chunk) await meeting.segment('them', (at / 16000) * 1000, samples.slice(at, at + chunk));
+  log(`받아쓰기 ${Date.now() - started}ms (${Math.round(samples.length / 16000)}초 소리)`);
+  await meeting.stop();
+  log(`끝 ${JSON.stringify(meeting.view)}`);
+}
+
 /** 확인용: rauha 본 창 그림을 화면 대신 쓴다 */
 async function captureMainWindow(): Promise<{ outcome: CaptureOutcome; jpeg: Uint8Array | null }> {
   const w = window;
@@ -1941,6 +2100,7 @@ function startDeskDelfi(): void {
     modelDir: join(app.getPath('userData'), 'voice-models'),
     submit: (text) => submitJob(text),
     openMain: (jobId) => showFromTray(jobId === null ? null : { job: jobId }),
+    meetingItems: () => meetingMenuItems(),
     openAsk: (jobId) => screenAsk?.reopen(jobId, runnerRef === null ? null : (boardView(runnerRef.board, threads).jobs.find((j) => j.id === jobId) ?? null)),
     log: (text) => appLog.record('main', `[델피] ${text}`),
     changed: () => refreshTray(),

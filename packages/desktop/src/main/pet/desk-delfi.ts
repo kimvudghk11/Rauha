@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { BrowserWindow, Menu, screen, type IpcMain, type IpcMainEvent, type WebContents } from 'electron';
+import { BrowserWindow, Menu, screen, type MenuItemConstructorOptions, type IpcMain, type IpcMainEvent, type WebContents } from 'electron';
 import { DeskPet } from '../../shared/desk-pet.js';
 import { PET_IPC, type MicState, type PetView } from '../../shared/desk-pet-ipc.js';
 import { Ear } from '../../shared/voice/ear.js';
@@ -26,6 +26,8 @@ export interface DeskDelfiDeps {
   openMain(jobId: string | null): void;
   /** 화면 질문의 답으로 질문 창 다시 열기(화면 보고 묻기가 없으면 없음) */
   openAsk?(jobId: string): void;
+  /** 오른쪽 클릭 메뉴에 넣을 회의 항목(회의 비서가 없으면 빈 목록) */
+  meetingItems?(): MenuItemConstructorOptions[];
   log(text: string): void;
   /** 돌아다닐 화면(작업표시줄을 뺀 영역). 평소엔 주 모니터 */
   area(): { x: number; y: number; width: number; height: number };
@@ -50,6 +52,8 @@ export class DeskDelfi {
   private templates: WakeTemplates;
   private prefs: Prefs;
   private thinking = false;
+  /** 회의 받아쓰는 동안은 "델피~" 듣기를 멈춘다(마이크를 두 곳이 잡지 않게, 회의 말에 끼어들지 않게) */
+  private meetingBusy = false;
   private lastView = '';
   private lastJob: string | null = null;
   /** 마지막 일이 질문 창(화면 보고 묻기)에서 온 것인지: 끝나면 "답 나왔어요", 누르면 질문 창 */
@@ -91,7 +95,7 @@ export class DeskDelfi {
   /** 이 창에서 오는 소리(마이크)만 허락한다. 그 밖의 권한·다른 창은 모두 거절 */
   allowsMedia(contents: WebContents, permission: string, mediaTypes: readonly string[] | undefined): boolean {
     const w = this.window;
-    if (w === null || w.isDestroyed() || contents !== w.webContents || permission !== 'media' || !this.prefs.mic) return false;
+    if (w === null || w.isDestroyed() || contents !== w.webContents || permission !== 'media' || !this.listening) return false;
     return mediaTypes === undefined || mediaTypes.every((t) => t === 'audio');
   }
 
@@ -199,6 +203,19 @@ export class DeskDelfi {
   }
 
   /** 질문 창(화면 보고 묻기)에서 일을 맡겼다: 일 모드로, 말풍선은 띄우지 않는다(질문 창이 이미 보인다) */
+  /** 회의 받아쓰기 시작·끝: 그동안 "델피~" 듣기를 쉰다 */
+  pauseForMeeting(on: boolean): void {
+    if (this.meetingBusy === on) return;
+    this.meetingBusy = on;
+    this.push(true);
+    this.deps.changed();
+  }
+
+  /** 회의 비서가 알릴 말(정리 끝·실패) */
+  tell(text: string): void {
+    this.say(text, 9000);
+  }
+
   askedFromScreen(jobId: string): void {
     this.lastJob = jobId;
     this.lastFromScreen = true;
@@ -243,7 +260,7 @@ export class DeskDelfi {
   }
 
   private async onSegment(samples: Float32Array, test = false): Promise<void> {
-    if ((!this.prefs.mic && !test) || this.pet === null) return;
+    if ((!this.listening && !test) || this.pet === null) return;
     const now = Date.now();
     const ms = (samples.length / 16000) * 1000;
     const print = mfcc(samples);
@@ -353,7 +370,9 @@ export class DeskDelfi {
     Menu.buildFromTemplate([
       { label: 'rauha 열기', click: () => this.deps.openMain(this.lastJob) },
       { type: 'separator' },
-      { label: '"델피~" 듣기 (마이크)', type: 'checkbox', checked: this.prefs.mic, click: () => this.setMic(!this.prefs.mic) },
+      ...(this.deps.meetingItems?.() ?? []),
+      { type: 'separator' },
+      { label: this.meetingBusy ? '"델피~" 듣기 (회의 중 쉼)' : '"델피~" 듣기 (마이크)', type: 'checkbox', checked: this.prefs.mic, enabled: !this.meetingBusy, click: () => this.setMic(!this.prefs.mic) },
       { label: this.templates.ready ? '내 목소리로 이름 다시 알려 주기' : '내 목소리로 이름 알려 주기', click: () => this.startTraining() },
       { type: 'separator' },
       { label: '바탕화면 델피 숨기기', click: () => this.hide() },
@@ -365,8 +384,12 @@ export class DeskDelfi {
     this.push();
   }
 
+  private get listening(): boolean {
+    return this.prefs.mic && !this.meetingBusy;
+  }
+
   private micState(): MicState {
-    if (!this.prefs.mic) return 'off';
+    if (!this.listening) return 'off';
     if (this.ear.training) return 'training';
     return this.transcriber.state === 'loading' ? 'loading' : 'on';
   }

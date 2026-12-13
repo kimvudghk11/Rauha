@@ -68,6 +68,22 @@ describe('회의 비서 흐름', () => {
     for (let k = 0; k < 4; k += 1) await slow.svc.segment('me', k * 30_000, SEC30);
     expect(slow.log.models).toEqual([ASR_TURBO, ASR_TURBO, ASR_TURBO, ASR_SMALL]);
   });
+  it('모델을 내려받거나 올리는 중에 처리한 조각은 속도 판단에 넣지 않는다', async () => {
+    let ready = false;
+    const slow = setup({
+      isReady: () => ready,
+      transcribe: async (model) => {
+        slow.log.models.push(model);
+        slow.tick(ready ? 1000 : 60_000);
+        return '말';
+      },
+    });
+    slow.svc.start();
+    for (let k = 0; k < 3; k += 1) await slow.svc.segment('me', k * 30_000, SEC30);
+    ready = true;
+    for (let k = 3; k < 6; k += 1) await slow.svc.segment('me', k * 30_000, SEC30);
+    expect(slow.log.models.every((m) => m === ASR_TURBO)).toBe(true);
+  });
   it('끝내면 정리해 카드와 노트를 넣고 파일을 닫는다', async () => {
     const { svc, log, files } = setup();
     svc.start();
