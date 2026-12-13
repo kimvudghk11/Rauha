@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationText, GithubRepo, jobsFromApi, logTail, runsFromApi, runVerdict } from './gh-actions.js';
+import { annotationLines, durationText, GithubRepo, jobsFromApi, logTail, runsFromApi, runVerdict } from './gh-actions.js';
 
 describe('GitHub 저장소 주소 값 객체', () => {
   it('https · ssh · git@ 주소에서 owner/repo 를 읽는다', () => {
@@ -61,5 +61,15 @@ describe('걸린 시간 · 로그 끝부분', () => {
   it('로그는 앞의 시각을 떼고 마지막 n줄만, 오류 줄을 표시한다', () => {
     const raw = ['2026-11-14T07:00:00.1234567Z ##[group]Run yarn test', '2026-11-14T07:00:01.0000000Z  ✓ a', '2026-11-14T07:00:02.0000000Z ##[error]Process completed with exit code 1.'].join('\n');
     expect(logTail(raw, 2)).toEqual([{ text: ' ✓ a', error: false }, { text: 'Process completed with exit code 1.', error: true }]);
+  });
+
+  it('로그인이 없을 때 쓰는 실패 주석은 파일:줄과 메시지를 오류 줄로 주고, 일반 종료 코드·안내는 뺀다', () => {
+    const api = [
+      { path: '.github', start_line: 859, annotation_level: 'failure', message: 'Process completed with exit code 1.' },
+      { path: 'packages/core/a.spec.ts', start_line: 46, annotation_level: 'failure', message: 'AssertionError: expected 1 to be 2\n\nExpected: 2' },
+      { path: '.github', start_line: 1, annotation_level: 'notice', message: 'Due to capacity constraints' },
+    ];
+    expect(annotationLines(api)).toEqual([{ text: 'packages/core/a.spec.ts:46 AssertionError: expected 1 to be 2', error: true }, { text: '', error: true }, { text: 'Expected: 2', error: true }]);
+    expect(annotationLines({ message: 'Not Found' })).toEqual([]);
   });
 });

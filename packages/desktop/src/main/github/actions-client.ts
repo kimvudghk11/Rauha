@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { type GithubRepo, jobsFromApi, type JobView, logTail, type LogLine, runsFromApi, type RunView } from '../../shared/gh-actions.js';
+import { annotationLines, type GithubRepo, jobsFromApi, type JobView, logTail, type LogLine, runsFromApi, type RunView } from '../../shared/gh-actions.js';
 import { GitFailure } from '../git/git-run.js';
 
 /** Actions 화면이 main 에 묻는 것. 모두 읽기 전용이다(다시 실행·취소 없음). */
@@ -92,10 +92,16 @@ export class GithubActionsClient implements ActionsClient {
     return jobsFromApi(await this.get(`/repos/${repo.slug}/actions/runs/${runId}/jobs?per_page=50`));
   }
 
-  /** 작업 로그의 끝부분. GitHub 은 로그를 로그인한 사람에게만 주므로, 로그인이 없으면 needsLogin */
+  /**
+   * 작업 로그의 끝부분. GitHub 은 로그를 로그인한 사람에게만 주므로, 로그인이 없으면 공개 저장소의 실패 주석(파일:줄·메시지)을 대신 준다.
+   * 그것도 없으면 needsLogin.
+   */
   async log(repo: GithubRepo, jobId: number): Promise<{ lines: LogLine[]; needsLogin: boolean }> {
     const token = await this.tok();
-    if (token === null) return { lines: [], needsLogin: true };
+    if (token === null) {
+      const lines = annotationLines(await this.get(`/repos/${repo.slug}/check-runs/${jobId}/annotations?per_page=50`).catch(() => null));
+      return { lines, needsLogin: lines.length === 0 };
+    }
     let res: Response;
     try {
       res = await this.deps.fetch(`https://api.github.com/repos/${repo.slug}/actions/jobs/${jobId}/logs`, { headers: this.headers(token), redirect: 'follow', signal: AbortSignal.timeout(30000) });

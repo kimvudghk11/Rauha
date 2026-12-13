@@ -127,6 +127,22 @@ export function durationText(sec: number | null): string {
 const STAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z ?/;
 
 /** 작업 로그 원문에서 마지막 n줄. 줄 앞 시각은 떼고, ##[error] 줄은 오류로 표시한다 */
+/**
+ * check-run 주석(로그인 없이 공개 저장소에서 읽힌다)을 로그 줄로. 로그를 못 읽을 때 실패한 테스트 파일:줄과 메시지라도 준다.
+ * 실패 주석만, "Process completed with exit code" 같은 일반 종료 줄은 뺀다.
+ */
+export function annotationLines(api: unknown, n = 80): LogLine[] {
+  if (!Array.isArray(api)) return [];
+  const lines: LogLine[] = [];
+  for (const a of api as { path?: unknown; start_line?: unknown; annotation_level?: unknown; message?: unknown }[]) {
+    if (a?.annotation_level !== 'failure' || typeof a.message !== 'string') continue;
+    if (/^Process completed with exit code \d+\.?$/.test(a.message.trim())) continue;
+    const where = typeof a.path === 'string' && a.path !== '.github' ? `${a.path}${typeof a.start_line === 'number' ? `:${a.start_line}` : ''} ` : '';
+    a.message.replace(/\r/g, '').split('\n').forEach((t, i) => lines.push({ text: i === 0 ? `${where}${t}` : t, error: true }));
+  }
+  return lines.slice(0, n);
+}
+
 export function logTail(raw: string, n: number): LogLine[] {
   const lines = raw.replace(/\r/g, '').split('\n').filter((l, i, a) => !(i === a.length - 1 && l === ''));
   return lines.slice(-n).map((l) => {
