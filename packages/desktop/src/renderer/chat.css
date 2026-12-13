@@ -198,6 +198,8 @@
 
 /* 팀 답 카드의 마크다운: 문서 미리보기(.md)보다 촘촘하게, 카드 폭에 맞춰 */
 .m .tx.tx-md { white-space: normal; }
+/* 말풍선 안쪽 칸은 flex 자식이라 내용만큼 커졌다: 넓은 표가 카드를 화면 밖으로 밀지 않고 표만 가로로 밀리게(.md-table 스크롤) */
+.m > div { min-width: 0; }
 .m .tx .md-chat { max-width: none; margin: 0; font-size: inherit; line-height: 1.6; }
 .m .tx .md-chat > :last-child { margin-bottom: 0; }
 .m .tx .md-chat h1, .m .tx .md-chat h2 { font-size: 1.15em; margin: 1em 0 .4em; padding-bottom: .2em; }
