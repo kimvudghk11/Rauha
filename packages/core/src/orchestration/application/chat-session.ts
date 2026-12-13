@@ -345,7 +345,7 @@ export class ChatSession {
     const hello = force === undefined ? greetingReply(input) : null;
     if (hello !== null) {
       this.turns.push({ input, result: `답: ${hello}` });
-      return { kind: 'answer', answer: hello, checked: [], costUsd: 0, durationMs: this.deps.now() - started, basis: null, canGoDeeper: false };
+      return { kind: 'answer', answer: hello, checked: [], costUsd: 0, durationMs: this.deps.now() - started, basis: null };
     }
     // /design: 라우터를 거치지 않고 바로 설계부터 한다.
     if (force === 'design') {

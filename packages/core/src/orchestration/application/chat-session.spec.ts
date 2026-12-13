@@ -241,7 +241,9 @@ describe('ChatSession — 질문', () => {
     const hi = await chat.handle('ㅎㅇ');
     const thanks = await chat.handle('고마워ㅎㅎ');
     expect(team.calls).toEqual([]);
-    expect(hi).toMatchObject({ kind: 'answer', answer: expect.stringContaining('안녕하세요'), costUsd: 0, canGoDeeper: false });
+    expect(hi).toMatchObject({ kind: 'answer', answer: expect.stringContaining('안녕하세요'), costUsd: 0 });
+    // 인사는 깊이와 상관없다: 깊게 답한 것(false)으로 두면 '저장소 정보를 아직 못 읽었다'는 안내가 인사 밑에 붙었다(2026-12-13)
+    expect(hi).not.toHaveProperty('canGoDeeper');
     expect(thanks).toMatchObject({ kind: 'answer', costUsd: 0 });
   });
 
