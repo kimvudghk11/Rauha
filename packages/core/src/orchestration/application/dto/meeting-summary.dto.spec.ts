@@ -25,6 +25,20 @@ describe('회의 정리 결과', () => {
   it('남의 일에 이름이 없으면 "누군가"로 둔다', () => {
     expect(MeetingSummaryDto.from({ ...base, othersTasks: [{ text: '배포' }] }).othersTasks).toEqual([{ who: '누군가', text: '배포' }]);
   });
+  it('남의 일로 들어왔어도 맡은 사람이 내 이름 후보면 내 할 일로 옮긴다(기한은 괄호에서 꺼낸다)', () => {
+    const s = MeetingSummaryDto.from(
+      { ...base, othersTasks: [{ who: '김평화 님', text: '오류 메시지 수정 (금요일까지)' }, { who: 'kimvudghk11', text: '체크리스트' }, { who: '민수', text: 'API 문서' }] },
+      ['김평화', 'kimvudghk11'],
+    );
+    expect(s.myTasks).toEqual([
+      { text: '오류 메시지 수정', due: '금요일까지' },
+      { text: '체크리스트', due: null },
+    ]);
+    expect(s.othersTasks).toEqual([{ who: '민수', text: 'API 문서' }]);
+  });
+  it('제목 앞의 "회의:"는 뗀다(카드가 "회의: 회의: …"가 되지 않게)', () => {
+    expect(MeetingSummaryDto.from({ ...base, title: '회의: 주간회의' }).title).toBe('주간회의');
+  });
   it('객체가 아니면 MEETING_SUMMARY_FAILED', () => {
     expect(() => MeetingSummaryDto.from(null)).toThrow(expect.objectContaining({ code: 'MEETING_SUMMARY_FAILED' }));
     expect(() => MeetingSummaryDto.from([])).toThrow();

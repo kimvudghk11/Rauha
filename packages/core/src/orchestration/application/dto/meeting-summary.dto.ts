@@ -42,6 +42,18 @@ const cut = (s: string, max: number): string => [...s].slice(0, max).join('').tr
 const line = (v: unknown): string => (typeof v === 'string' ? cut(v.replace(/\s+/g, ' ').trim(), LINE_MAX) : '');
 const list = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : []);
 const key = (s: string): string => s.replace(/\s+/g, '').toLowerCase();
+/** 사람 이름 비교: 공백·호칭(님·씨)을 떼고 소문자로 */
+const person = (s: string): string => key(s).replace(/(님|씨)$/u, '');
+const isMe = (who: string, myNames: readonly string[]): boolean => {
+  const w = person(who);
+  return w !== '' && myNames.map(person).some((n) => n.length >= 2 && (w === n || w.includes(n)));
+};
+
+/** "글 (금요일까지)" → 글과 기한 */
+function splitDue(text: string): { text: string; due: string } {
+  const m = /^(.*\S)\s*\(([^()]+)\)$/u.exec(text);
+  return m === null ? { text, due: '' } : { text: m[1]!.trim(), due: m[2]!.trim() };
+}
 
 function uniqueLines(v: unknown): string[] {
   const out: string[] = [];
@@ -55,29 +67,33 @@ function uniqueLines(v: unknown): string[] {
 export class MeetingSummaryDto {
   private constructor() {}
 
-  static from(output: unknown): MeetingSummary {
+  /** myNames: 내 이름 후보. 남의 일로 들어왔어도 맡은 사람이 나면 내 할 일로 옮긴다 */
+  static from(output: unknown, myNames: readonly string[] = []): MeetingSummary {
     if (!isObject(output)) throw new DomainError('MEETING_SUMMARY_FAILED', 'Could not summarize the meeting.');
-    const title = cut(line(output['title']), TITLE_MAX) || '회의';
+    const title = cut(line(output['title']).replace(/^회의\s*:\s*/u, ''), TITLE_MAX) || '회의';
     const summary = typeof output['summary'] === 'string' ? cut(output['summary'].trim(), SUMMARY_MAX) : '';
     const othersTasks: { who: string; text: string }[] = [];
+    const assignedToMe: { text: string; due: string }[] = [];
     for (const item of list(output['othersTasks'])) {
       if (!isObject(item)) continue;
       const text = line(item['text']);
       if (text === '' || othersTasks.some((o) => key(o.text) === key(text))) continue;
-      othersTasks.push({ who: line(item['who']) || '누군가', text });
+      const who = line(item['who']) || '누군가';
+      if (isMe(who, myNames)) assignedToMe.push(splitDue(text));
+      else othersTasks.push({ who, text });
     }
     const unsure = uniqueLines(output['unsure']);
+    const fromModel = list(output['myTasks'])
+      .filter(isObject)
+      .map((item) => ({ text: line(item['text']), due: line(item['due']) }));
     const myTasks: { text: string; due: string | null }[] = [];
-    for (const item of list(output['myTasks'])) {
-      if (!isObject(item)) continue;
-      const text = line(item['text']);
+    for (const { text, due } of [...fromModel, ...assignedToMe]) {
       if (text === '' || myTasks.some((m) => key(m.text) === key(text))) continue;
       // 남의 일로도 나온 것은 누가 맡았는지 애매하다: 내 할 일에 넣지 않는다
       if (othersTasks.some((o) => key(o.text) === key(text))) {
         if (!unsure.some((u) => key(u) === key(text))) unsure.push(text);
         continue;
       }
-      const due = line(item['due']);
       myTasks.push({ text, due: due === '' ? null : due });
     }
     return { title, summary, decisions: uniqueLines(output['decisions']), myTasks: myTasks.slice(0, LIST_MAX), othersTasks: othersTasks.slice(0, LIST_MAX), unsure: unsure.slice(0, LIST_MAX) };

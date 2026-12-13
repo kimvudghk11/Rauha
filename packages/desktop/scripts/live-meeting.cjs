@@ -16,6 +16,8 @@ if (process.env.RAUHA_CONFIG === undefined) {
   fs.writeFileSync(config, `default_profile = "personal"\n\n[profiles.personal]\nclaude_config_dir = "${claudeDir}"\nsync = "none"\n`);
   process.env.RAUHA_CONFIG = config;
 }
+// 내 이름 후보(git user.name)는 진짜 git 설정에서 읽는다
+if (process.env.GIT_CONFIG_GLOBAL === undefined && fs.existsSync(path.join(realHome, '.gitconfig'))) process.env.GIT_CONFIG_GLOBAL = path.join(realHome, '.gitconfig');
 process.env.USERPROFILE = fakeHome;
 process.env.HOME = fakeHome;
 
