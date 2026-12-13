@@ -1,6 +1,7 @@
 import type { ImageResult } from '../shared/code-api.js';
 import type { Block, Inline, ListItem } from '../shared/markdown.js';
 import { imageBudget, workImagePath } from '../shared/preview-kind.js';
+import { slashParts } from './code-breaks.js';
 import { el } from './dom.js';
 
 /**
@@ -83,6 +84,12 @@ function block(b: Block, ctx: MarkdownContext): HTMLElement {
 function tableCell(tag: 'th' | 'td', cell: readonly Inline[], align: keyof typeof ALIGN_CLASS | null, ctx: MarkdownContext): HTMLElement {
   const c = el(tag, align === null ? undefined : ALIGN_CLASS[align]);
   inlines(c, cell, ctx);
+  // 칸 안 긴 경로는 끊을 곳이 없어 표가 카드 밖으로 넘쳤다: / 뒤에만 줄바꿈 자리를 둔다(글은 그대로라 복사해도 같다)
+  for (const code of c.querySelectorAll<HTMLElement>('code.md-code')) {
+    const parts = slashParts(code.textContent ?? '');
+    if (parts.length < 2) continue;
+    code.replaceChildren(...parts.flatMap((p, i) => (i === 0 ? [p] : [el('wbr'), p])));
+  }
   return c;
 }
 
