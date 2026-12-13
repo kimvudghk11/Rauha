@@ -7,6 +7,7 @@ import { findPathLinks, resolveTermPath } from '../shared/term-links.js';
 import { termKeyAction } from '../shared/term-keys.js';
 import { STYLE_NONCE } from './code-editor.js';
 import { el, isEnterKey } from './dom.js';
+import { EarlyOutput } from './terminal-early.js';
 
 /** 터미널 칸이 앱 쪽에 부탁하는 일 */
 export interface TerminalHooks {
@@ -124,7 +125,7 @@ export function buildTerminal(api: TerminalApi, hooks: TerminalHooks) {
   let menu: HTMLElement | null = null;
   let fitFrame = 0;
   /** 같은 id의 출력이 탭 만들기보다 먼저 올 수 있어 잠깐 담아 둔다 */
-  const early = new Map<string, string[]>();
+  const early = EarlyOutput.start();
 
   const byId = (id: string): Tab | undefined => tabs.find((t) => t.id === id);
 
@@ -262,8 +263,7 @@ export function buildTerminal(api: TerminalApi, hooks: TerminalHooks) {
     tabs.push(tab);
     wire(tab);
     activate(tab);
-    for (const chunk of early.get(r.id) ?? []) write(tab, chunk);
-    early.delete(r.id);
+    for (const chunk of early.take(r.id)) write(tab, chunk);
   }
 
   function wire(tab: Tab): void {
@@ -315,6 +315,7 @@ export function buildTerminal(api: TerminalApi, hooks: TerminalHooks) {
     const i = tabs.indexOf(tab);
     if (i < 0) return;
     tabs.splice(i, 1);
+    early.closed(tab.id);
     for (const d of tab.disposables) d.dispose();
     tab.term.dispose();
     tab.pane.remove();
@@ -368,13 +369,11 @@ export function buildTerminal(api: TerminalApi, hooks: TerminalHooks) {
     const tab = byId(e.id);
     if (e.type === 'data') {
       if (tab !== undefined) return write(tab, e.data);
-      // 탭이 만들어지기 전에 도착한 출력: 잠깐 담아 둔다(상한 안에서)
-      const list = early.get(e.id) ?? [];
-      if (list.reduce((n, s) => n + s.length, 0) < 256 * 1024) list.push(e.data);
-      early.set(e.id, list);
+      // 탭이 만들어지기 전에 도착한 출력: 잠깐 담아 둔다(상한 안에서, 닫은 탭 것은 버린다)
+      early.hold(e.id, e.data);
       return;
     }
-    if (tab === undefined) return;
+    if (tab === undefined) return early.ended(e.id);
     if (e.code === 0 || e.code === null) return removeTab(tab);
     tab.exited = true;
     tab.term.write(`\r\n\x1b[2m[Process exited with code ${e.code}. Close this tab with ×.]\x1b[0m\r\n`);
