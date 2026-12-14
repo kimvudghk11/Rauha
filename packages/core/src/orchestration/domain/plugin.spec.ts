@@ -81,4 +81,9 @@ describe('PluginReach', () => {
     for (const role of ['answerer', 'implementer', 'tester', 'debugger', 'designer', 'writer', 'reviewer'] as const) expect(PluginReach.loads(role)).toBe(true);
     for (const role of ['router', 'intake', 'splitter', 'chief', 'publisher'] as const) expect(PluginReach.loads(role)).toBe(false);
   });
+
+  it('플러그인은 사용자가 요청에서 스킬·플러그인을 부를 때만 붙인다(시작 훅·스킬 목록이 호출마다 1.1만 토큰, 2026-12-15 실측)', () => {
+    for (const text of ['/brainstorming 로그인 화면', '  /ponytail', 'superpowers 스킬로 계획 세워줘', '플러그인 써서 리뷰해', 'use the skill', 'Plugins please']) expect(PluginReach.asked(text)).toBe(true);
+    for (const text of ['sso-backend 에 is_mokha 추가 설계해줘', 'a/b 경로 봐줘', 'http://x/y 열어봐', '']) expect(PluginReach.asked(text)).toBe(false);
+  });
 });

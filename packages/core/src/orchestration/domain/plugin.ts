@@ -174,4 +174,9 @@ export class PluginReach {
   static loads(role: MemberRole): boolean {
     return PLUGIN_ROLES.has(role);
   }
+
+  /** 사용자가 요청에서 스킬·플러그인을 불렀는지. 안 불렀으면 붙이지 않는다(시작 훅·스킬 목록이 호출마다 입력을 늘린다) */
+  static asked(request: string): boolean {
+    return /^\s*\/[\w-]/.test(request) || /스킬|플러그인|\bskills?\b|\bplugins?\b/i.test(request);
+  }
 }
