@@ -40,6 +40,8 @@ export interface Settings {
   readonly analysisFlow: boolean;
   /** 내 Claude Code 지시(~/.claude/CLAUDE.md 와 그 @import)를 rauha 팀원에게도 걸지(기본 켬). 회사 룰을 Claude Code 처럼 따르게 */
   readonly useClaudeMd: boolean;
+  /** 이 폴더들 아래에서 일할 때는 CLAUDE.md 를 걸지 않는다(개인 폴더에 회사 룰이 섞이지 않게) */
+  readonly claudeMdOffFolders: readonly string[];
   /** 답답한 점을 올릴 내 개인 AWS: 프로필 이름(사용자가 직접 적은 것만, 기본 프로필을 대신 쓰지 않는다)·버킷·리전·개인 계정 번호. 키는 저장하지 않는다. */
   readonly awsProfile: string | null;
   readonly awsBucket: string | null;
@@ -97,6 +99,7 @@ export const DEFAULT_SETTINGS: Settings = {
   blogNames: [],
   analysisFlow: true,
   useClaudeMd: true,
+  claudeMdOffFolders: [],
   awsProfile: null,
   awsBucket: null,
   awsRegion: null,
@@ -166,6 +169,7 @@ export function parseSettings(input: unknown): Settings {
     blogNames: names(input['blogNames']),
     analysisFlow: bool(input['analysisFlow'], true),
     useClaudeMd: bool(input['useClaudeMd'], true),
+    claudeMdOffFolders: folders(input['claudeMdOffFolders']),
     awsProfile: text(input['awsProfile']),
     awsBucket: text(input['awsBucket']),
     awsRegion: text(input['awsRegion']),
@@ -205,3 +209,11 @@ export function limitTone(percent: number): 'green' | 'yellow' | 'red' {
 
 /** 지금 폴더에서 일해도 되는 상태인지(폴더를 골랐고 허락했다) */
 export const canWork = (s: Settings): boolean => s.workFolder !== null && s.folderApproved;
+
+/** 지금 작업 폴더에서 CLAUDE.md 를 걸지. 꺼 뒀거나 끄기 폴더 아래(이름만 비슷한 폴더는 아님)면 걸지 않는다 */
+export function claudeMdApplies(s: Pick<Settings, 'useClaudeMd' | 'claudeMdOffFolders'>, workDir: string): boolean {
+  if (!s.useClaudeMd) return false;
+  const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const dir = norm(workDir);
+  return !s.claudeMdOffFolders.some((f) => dir === norm(f) || dir.startsWith(`${norm(f)}/`));
+}

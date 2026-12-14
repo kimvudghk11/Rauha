@@ -29,7 +29,7 @@ import { DefaultRuleSet, DefaultRulesDto, DomainError, summarizeMeeting, type Me
 import { JobRunner } from '@rauha/core/jobs';
 import { replaceRule, ruleSizeError, type RuleView } from '../shared/rules-form.js';
 import { boardView, jobView, IPC, type ThreadLink, type ApprovalChoice, type DiagnosticsResult, type RepoRow, type SettingsPatch } from '../shared/ipc.js';
-import { canWork, DEFAULT_SETTINGS, forgetRecentFolder, updateSettings, type Settings } from '../shared/settings.js';
+import { canWork, claudeMdApplies, DEFAULT_SETTINGS, forgetRecentFolder, updateSettings, type Settings } from '../shared/settings.js';
 import { followUpPrompt, followUpText, threadOfTurns, threadTeam } from '../shared/follow-up.js';
 import { ROLE_INFO, type MemberRole } from '@rauha/core/jobs';
 import { SettingsStore } from './settings-store.js';
@@ -616,8 +616,9 @@ const notebookService = NotebookService.open({
 /** 사용자의 Claude Code 지시(~/.claude/CLAUDE.md + @import). 팀원 호출마다 부르므로 20초 담아 둔다 */
 let claudeMdCache: { at: number; text: string } | null = null;
 function claudeMdText(): string {
+  if (!claudeMdApplies(settings, currentWorkDir())) return '';
   if (claudeMdCache !== null && Date.now() - claudeMdCache.at < 20_000) return claudeMdCache.text;
-  const text = settings.useClaudeMd === false ? '' : expandClaudeMd(join(home, '.claude', 'CLAUDE.md'), readSmallText, home).text;
+  const text = expandClaudeMd(join(home, '.claude', 'CLAUDE.md'), readSmallText, home).text;
   claudeMdCache = { at: Date.now(), text };
   return text;
 }
