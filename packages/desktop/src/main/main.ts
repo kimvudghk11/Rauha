@@ -527,6 +527,7 @@ const doneNotified = new Set<string>();
 
 /** 일마다 세션을 얼마나 썼는지: 일이 돌기 시작할 때와 끝날 때 한도를 읽어 차이를 결과 카드에 붙인다(모델 호출 없음). */
 let sessionMeter = SessionMeter.empty();
+const SETTLE_AFTER_MS = 120_000;
 let lastBoard: JobBoard | null = null;
 const meterStarted = new Set<string>();
 const meterFinished = new Set<string>();
@@ -549,6 +550,15 @@ function meterJobs(board: JobBoard): void {
         sessionMeter = sessionMeter.finish(job.id, sessionPercent(s));
         if (lastBoard !== null && sessionMeter.line(job.id) !== null) window?.webContents.send(IPC.board, boardView(lastBoard, threads, (id) => sessionMeter.line(id)));
       });
+      // 한도 값은 끝난 뒤에도 늦게 오른다(+11% 로 보인 일이 나중에 +14% 만큼 오름). 조금 뒤 한 번 더 읽어 늦게 잡힌 몫을 넣는다
+      // ponytail: 한 번만 다시 읽는다. 늦게 반영되는 시간이 이보다 길면 SETTLE_AFTER_MS 를 늘리거나 한 번 더 읽는다
+      setTimeout(() => {
+        void usage.refresh('job-over').then((s) => {
+          const before = sessionMeter.line(job.id);
+          sessionMeter = sessionMeter.settle(job.id, sessionPercent(s));
+          if (lastBoard !== null && sessionMeter.line(job.id) !== before) window?.webContents.send(IPC.board, boardView(lastBoard, threads, (id) => sessionMeter.line(id)));
+        });
+      }, SETTLE_AFTER_MS);
     }
   }
 }

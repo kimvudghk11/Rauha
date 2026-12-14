@@ -51,4 +51,25 @@ describe('SessionMeter', () => {
     expect(meter.line('j0')).toBeNull();
     expect(meter.line('j259')).toBe('Session: +1%');
   });
+
+  it('끝난 뒤 늦게 다시 읽은 값이 더 크면 늦게 잡힌 사용량까지 그 일 몫에 넣는다', () => {
+    const meter = SessionMeter.empty().start('a', 3).finish('a', 14).settle('a', 17);
+    expect(meter.line('a')).toBe('Session: +14%');
+  });
+
+  it('늦게 읽은 값이 같거나 작거나 못 읽었으면 끝날 때 값을 그대로 둔다', () => {
+    expect(SessionMeter.empty().start('a', 3).finish('a', 14).settle('a', 14).line('a')).toBe('Session: +11%');
+    expect(SessionMeter.empty().start('a', 3).finish('a', 14).settle('a', 2).line('a')).toBe('Session: +11%');
+    expect(SessionMeter.empty().start('a', 3).finish('a', 14).settle('a', null).line('a')).toBe('Session: +11%');
+  });
+
+  it('끝난 뒤 다른 일이 시작됐으면 늦게 읽은 값은 그 일 몫이 섞이므로 넣지 않는다', () => {
+    const meter = SessionMeter.empty().start('a', 3).finish('a', 14).start('b', 14).settle('a', 20);
+    expect(meter.line('a')).toBe('Session: +11%');
+  });
+
+  it('아직 끝나지 않은 일과 모르는 일은 늦은 값으로 바뀌지 않는다', () => {
+    expect(SessionMeter.empty().start('a', 3).settle('a', 20).finish('a', 5).line('a')).toBe('Session: +2%');
+    expect(SessionMeter.empty().settle('x', 20).line('x')).toBeNull();
+  });
 });

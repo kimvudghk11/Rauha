@@ -7,6 +7,8 @@ interface Entry {
   readonly after: number | null;
   readonly over: boolean;
   readonly overlapped: boolean;
+  /** 끝난 뒤 다른 일이 시작돼 늦은 값을 더는 이 일 몫으로 볼 수 없다 */
+  readonly closed: boolean;
 }
 
 const KEEP = 200;
@@ -23,8 +25,8 @@ export class SessionMeter {
     if (this.entries.has(id)) return this;
     const running = [...this.entries].filter(([, e]) => !e.over).map(([k]) => k);
     const next = new Map(this.entries);
-    for (const k of running) next.set(k, { ...next.get(k)!, overlapped: true });
-    next.set(id, { before: percent, after: null, over: false, overlapped: running.length > 0 });
+    for (const [k, e] of next) next.set(k, e.over ? { ...e, closed: true } : { ...e, overlapped: true });
+    next.set(id, { before: percent, after: null, over: false, overlapped: running.length > 0, closed: false });
     return new SessionMeter(trim(next));
   }
 
@@ -43,6 +45,15 @@ export class SessionMeter {
     if (entry === undefined || entry.over) return this;
     const next = new Map(this.entries);
     next.set(id, { ...entry, after: percent, over: true });
+    return new SessionMeter(next);
+  }
+
+  /** 끝나고 조금 뒤 다시 읽은 값. 한도 값은 늦게 반영되므로 더 커졌으면 그 일 몫에 넣는다. 그 사이 다른 일이 시작됐으면 섞이니 그대로 */
+  settle(id: string, percent: number | null): SessionMeter {
+    const entry = this.entries.get(id);
+    if (entry === undefined || !entry.over || entry.closed || percent === null || entry.after === null || percent <= entry.after) return this;
+    const next = new Map(this.entries);
+    next.set(id, { ...entry, after: percent });
     return new SessionMeter(next);
   }
 
