@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canWork, DEFAULT_SETTINGS, forgetRecentFolder, limitTone, parseSettings, updateSettings } from './settings.js';
+import { canWork, claudeMdApplies, DEFAULT_SETTINGS, forgetRecentFolder, limitTone, parseSettings, updateSettings } from './settings.js';
 
 describe('parseSettings', () => {
   it('새 버전 자동 확인은 기본으로 켜져 있고 글자 같은 값은 기본으로 돌린다', () => {
@@ -212,5 +212,30 @@ describe('하루 기억 설정(dayMemory)', () => {
     expect(s.dayMemory.excluded[0]).toBe('KakaoTalk');
     expect(s.dayMemory.excluded.filter((e) => e.toLowerCase() === 'kakaotalk')).toHaveLength(1);
     expect(s.dayMemory.excluded.length).toBe(50);
+  });
+});
+
+describe('claudeMdApplies', () => {
+  const on = (off: string[]) => ({ useClaudeMd: true, claudeMdOffFolders: off });
+
+  it('작업 폴더가 끄기로 정한 폴더(개인 폴더) 아래면 CLAUDE.md 를 걸지 않는다(회사 룰이 개인 일에 섞이지 않게)', () => {
+    expect(claudeMdApplies(on(['/Users/me/project/personal']), '/Users/me/project/personal/Rauha')).toBe(false);
+    expect(claudeMdApplies(on(['/Users/me/project/personal/']), '/Users/me/project/personal')).toBe(false);
+    expect(claudeMdApplies(on(['C:\\Work\\Personal']), 'c:/work/personal/app')).toBe(false);
+  });
+
+  it('그 밖의 폴더는 그대로 걸고, 이름만 비슷한 폴더는 아래로 보지 않는다', () => {
+    expect(claudeMdApplies(on(['/Users/me/project/personal']), '/Users/me/project/backend/sso')).toBe(true);
+    expect(claudeMdApplies(on(['/Users/me/project/personal']), '/Users/me/project/personal-x')).toBe(true);
+    expect(claudeMdApplies(on([]), '/anywhere')).toBe(true);
+  });
+
+  it('CLAUDE.md 를 끈 설정이면 폴더와 상관없이 걸지 않는다', () => {
+    expect(claudeMdApplies({ useClaudeMd: false, claudeMdOffFolders: [] }, '/Users/me/project/backend')).toBe(false);
+  });
+
+  it('끄기 폴더 목록은 글자만 받고 기본은 비어 있다', () => {
+    expect(DEFAULT_SETTINGS.claudeMdOffFolders).toEqual([]);
+    expect(parseSettings({ claudeMdOffFolders: ['/a', 3, ' ', '/a'] }).claudeMdOffFolders).toEqual(['/a']);
   });
 });

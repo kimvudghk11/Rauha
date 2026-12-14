@@ -350,7 +350,8 @@ export class AgentSdkTeamMember implements TeamMemberPort {
 
   /** 다른 폴더도 읽거나 도구 묶음을 붙이는 호출은 띄울 때의 설정이 달라서 미리 띄운 프로세스를 쓰지 않는다. */
   private takeSpare(call: MemberCall): Spare | null {
-    if ((call.additionalDirectories?.length ?? 0) > 0 || (call.kits?.length ?? 0) > 0 || (call.crew?.length ?? 0) > 0) return null;
+    // 미리 띄운 프로세스는 요청을 모를 때 띄워 플러그인이 없다: 스킬을 부른 요청은 새로 띄운다
+    if ((call.additionalDirectories?.length ?? 0) > 0 || (call.kits?.length ?? 0) > 0 || (call.crew?.length ?? 0) > 0 || PluginReach.asked(call.request ?? '')) return null;
     const key = spareKey(call);
     const spare = this.spares.get(key) ?? null;
     this.spares.delete(key);
@@ -400,7 +401,7 @@ export class AgentSdkTeamMember implements TeamMemberPort {
     const kits = withWorkspace(withDatabase(withConnectors(kitServers(call.kits ?? [], this.options.env), (call.kits ?? []).includes('connectors') ? this.options.connectors?.() : undefined), db), facts, (paths) => session.opened.push(...paths), allowed);
     const base = this.options.prompts.system(call.role, call.kits ?? []);
     const system = withAwsNow(kits.guide === '' ? base : `${base}\n\n${kits.guide}`, call.kits ?? [], (call.kits ?? []).includes('aws') ? (this.options.awsNow?.() ?? '') : '');
-    const { tools: pluginTools, ...pluginLoad } = pluginOptions(call.role, this.options.plugins?.() ?? [], call.setting.plugins !== false);
+    const { tools: pluginTools, ...pluginLoad } = pluginOptions(call.role, this.options.plugins?.() ?? [], call.setting.plugins !== false, (call as { readonly request?: string }).request ?? '');
     // 메인 채팅 Claude 는 사용자가 꾸린 팀원을 서브에이전트로 부를 수 있다(일이 크면 넘긴다)
     // 팀원에게는 rauha 기억을 붙이지 않는다(팀원마다 매 턴 다시 읽혀 세션을 쓴다). 사용자 룰·취향·CLAUDE.md 는 코드를 쓰는 팀원도 따라야 해서 둔다.
     // rauha 작업 공간 읽기 도구도 넘긴다: 없으면 팀원이 git·md 를 하나씩 뒤졌다
@@ -458,8 +459,8 @@ export function withUserNotes(system: string, rules: string, style: string, more
   return parts.join('\n\n');
 }
 
-export function pluginOptions(role: MemberRole, loads: readonly PluginLoad[], wanted = true): Pick<Options, 'plugins' | 'skills'> & { readonly tools: readonly string[] } {
-  if (!wanted || loads.length === 0 || !PluginReach.loads(role)) return { tools: [] };
+export function pluginOptions(role: MemberRole, loads: readonly PluginLoad[], wanted = true, request = ''): Pick<Options, 'plugins' | 'skills'> & { readonly tools: readonly string[] } {
+  if (!wanted || loads.length === 0 || !PluginReach.loads(role) || !PluginReach.asked(request)) return { tools: [] };
   return { plugins: loads.map((p) => ({ type: 'local' as const, path: p.path, skipMcpDiscovery: true })), skills: 'all', tools: ['Skill'] };
 }
 

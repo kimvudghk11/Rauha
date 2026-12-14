@@ -132,7 +132,7 @@ describe('pluginOptions', () => {
   const loads = [{ path: 'C:/cfg/plugins/cache/x/superpowers/7.0.2' }, { path: 'C:/cfg' }];
 
   it('일하는 팀원에게는 켜 둔 플러그인을 MCP 없이 붙이고 스킬 도구를 연다', () => {
-    expect(pluginOptions('implementer', loads)).toEqual({
+    expect(pluginOptions('implementer', loads, true, '/superpowers 로 해줘')).toEqual({
       plugins: [
         { type: 'local', path: 'C:/cfg/plugins/cache/x/superpowers/7.0.2', skipMcpDiscovery: true },
         { type: 'local', path: 'C:/cfg', skipMcpDiscovery: true },
@@ -143,13 +143,18 @@ describe('pluginOptions', () => {
   });
 
   it('짧은 판정 팀원이나 플러그인이 없으면 아무것도 붙이지 않는다', () => {
-    expect(pluginOptions('router', loads)).toEqual({ tools: [] });
-    expect(pluginOptions('implementer', [])).toEqual({ tools: [] });
+    expect(pluginOptions('router', loads, true, '/skill')).toEqual({ tools: [] });
+    expect(pluginOptions('implementer', [], true, '/skill')).toEqual({ tools: [] });
   });
 
   it('플러그인을 빼라고 한 호출(가벼운 답)에는 같은 팀원이라도 붙이지 않는다(세션 시작 훅·스킬 목록이 매번 입력을 늘린다)', () => {
-    expect(pluginOptions('answerer', loads, false)).toEqual({ tools: [] });
-    expect(pluginOptions('answerer', loads).tools).toEqual(['Skill']);
+    expect(pluginOptions('answerer', loads, false, '/skill')).toEqual({ tools: [] });
+    expect(pluginOptions('answerer', loads, true, '/skill').tools).toEqual(['Skill']);
+  });
+
+  it('요청이 스킬·플러그인을 부르지 않으면 일하는 팀원에게도 붙이지 않는다', () => {
+    expect(pluginOptions('direct', loads, true, 'sso 구조 파악해서 문서 써줘')).toEqual({ tools: [] });
+    expect(pluginOptions('implementer', loads)).toEqual({ tools: [] });
   });
 });
 

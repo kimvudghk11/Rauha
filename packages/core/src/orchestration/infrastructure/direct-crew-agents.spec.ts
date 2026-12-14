@@ -114,6 +114,14 @@ describe('팀원을 메인 채팅 Claude 의 서브에이전트로', () => {
     expect(brief).not.toContain('Do not edit files yourself');
   });
 
+  it('여러 레포·많은 파일을 훑는 넓은 조사는 조사 팀원에게 한 번에 넘겨 사실 목록만 받는다: 지배인이 직접 읽으면 읽은 것이 매 턴 다시 읽힌다(2026-12-15 실측: 설계 문서 1건 24턴, 맥락 5.2만 → 17.9만)', () => {
+    const brief = crewBrief(['surveyor', 'implementer']);
+    expect(brief).toContain('broad survey');
+    expect(brief).toContain('compact list of facts');
+    expect(brief).toContain('Do not re-open the files it cites');
+    expect(crewBrief(['implementer'])).not.toContain('broad survey');
+  });
+
   it('넘길 때는 이미 읽은 내용을 프롬프트에 담고, 조사 팀원을 먼저 거치는 사슬을 만들지 않는다', () => {
     const brief = crewBrief(['surveyor', 'implementer']);
     expect(brief).toContain('what you already read');
