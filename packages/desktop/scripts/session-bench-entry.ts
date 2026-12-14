@@ -3,13 +3,19 @@
  * 한 대화 안에서 차례로 묻고(앱처럼 차례마다 저장된 대화로 세션을 되살린다) 차례마다 앞뒤 세션 사용률을 읽는다.
  * 기준 레포는 주어진 레포를 임시 폴더에 복제한 것(진짜 레포의 기억·지식·대화에 섞이지 않게). 파일을 쓰는 요청은 넣지 않는다.
  * 쓰는 법: node packages/desktop/scripts/session-bench.mjs <레포 폴더> [차례 id …]
+ * 켜 둔 플러그인 목록은 PATH 의 claude 로 읽는다(다른 실행 파일은 RAUHA_BENCH_CLAUDE)
  */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { PromptLibrary, readPlanUsage, type TurnOutcome } from '@rauha/core';
+import { PluginReach, PromptLibrary, readPlanUsage, type TurnOutcome } from '@rauha/core';
+import { configSkillFolder, processPluginCli } from '../src/main/plugins/plugin-ipc.js';
+import { PluginService } from '../src/main/plugins/plugin-service.js';
 import { composeSession, profileResolver } from '../src/main/team/compose.js';
+
+// RAUHA_BENCH_PLUGINS=1: 요청에 스킬·플러그인을 부르지 않아도 플러그인을 붙여 잰다(끈 것과 비교용)
+if (process.env['RAUHA_BENCH_PLUGINS'] === '1') (PluginReach as unknown as { asked: () => boolean }).asked = () => true;
 
 interface Turn {
   readonly id: string;
@@ -46,6 +52,11 @@ async function main(): Promise<void> {
   execFileSync('git', ['clone', '-q', '--depth', '50', repoArg, keyRoot]);
   const prompts = await PromptLibrary.load(join(__dirname, '..', '..', '..', 'prompts'));
   const profileFor = await profileResolver(home, null);
+  // 앱처럼 켜 둔 플러그인을 넘긴다(넘기지 않으면 플러그인이 늘 빠진 채로 잰다)
+  const accountEnv = async () => ({ ...(process.env as Record<string, string>), ...profileFor(keyRoot).agentEnv(home) });
+  const pluginService = new PluginService({ cli: processPluginCli({ env: accountEnv, executable: () => process.env['RAUHA_BENCH_CLAUDE'] ?? 'claude' }), skills: configSkillFolder({ env: accountEnv, trash: async () => undefined }) });
+  await pluginService.refresh();
+  console.log(`플러그인 ${pluginService.loads().length}개`);
   const picked = only.length > 0 ? TURNS.filter((t) => only.includes(t.id)) : TURNS.filter((t) => !OPT_IN.has(t.id));
   const rows: string[] = [];
   const out = join(tmpdir(), 'rauha-bench', new Date().toISOString().replace(/[:.]/g, '-'));
@@ -57,8 +68,8 @@ async function main(): Promise<void> {
   // 앱처럼 차례(일)마다 팀 세션을 새로 만든다: 끝나면 기억 DB 를 닫고, 앞 대화는 저장된 대화 파일로 이어진다
   const fresh = () =>
     composeSession(
-      // RAUHA_BENCH_DIRECT=1: 앱처럼 메인 채팅 기본(원문 그대로 Claude)으로 잰다
-      { home, prompts, profileFor, plan: () => null, ...(process.env['RAUHA_BENCH_DIRECT'] === '1' ? { direct: true } : {}) },
+      // 앱처럼 지배인(direct)으로 잰다. RAUHA_BENCH_DIRECT=0: 예전 router·answerer 구성
+      { home, prompts, profileFor, plan: () => null, plugins: () => pluginService.loads(), ...(process.env['RAUHA_BENCH_DIRECT'] === '0' ? {} : { direct: true }) },
       keyRoot,
       {
         progress: { step: (line: string) => void steps.push(line) } as never,
