@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isQuickChannel, quickJob } from './quick-panel.js';
+import { isQuickChannel, placeQuick, quickChat, quickJob } from './quick-panel.js';
 
 const job = (id: string, status: 'queued' | 'running' | 'waiting' | 'done' | 'stopped', extra: Partial<{ lastLine: string; result: string; stopReason: string; request: string }> = {}) => ({
   id,
@@ -31,5 +31,76 @@ describe('델피 빠른 창에 보일 일', () => {
   it('빠른 창 통로는 quick: 으로 시작하는 것뿐이다', () => {
     expect(isQuickChannel('quick:answer')).toBe(true);
     expect(isQuickChannel('approval:answer')).toBe(false);
+  });
+});
+
+const turn = (id: string, at: string, status: 'running' | 'done' | 'stopped', thread: string | null = null, inTask = false, extra: Partial<{ lastLine: string; result: string }> = {}) => ({
+  ...job(id, status, extra),
+  queuedAt: at,
+  thread,
+  inTask,
+});
+
+describe('델피 우클릭 대화창에 보일 대화', () => {
+  const jobs = [
+    turn('a', '01', 'done', null, false, { result: '요약했어요' }),
+    turn('b', '02', 'running', null, false, { lastLine: 'README 읽는 중' }),
+    turn('c', '03', 'done', 'b', true, { result: '태스크 안 답' }),
+    turn('d', '04', 'done', 'a', false, { result: 'Main 답장' }),
+  ];
+
+  it('Main 은 태스크 안에서 이어 물은 것을 빼고 시간 순으로 보인다', () => {
+    const chat = quickChat(jobs, null);
+    expect(chat.messages.map((m) => m.id)).toEqual(['a', 'b', 'd']);
+    expect(chat.messages[1]).toMatchObject({ me: '요청 b', reply: 'README 읽는 중', live: true });
+    expect(chat.title).toBe('Main');
+  });
+
+  it('세션을 고르면 그 태스크와 태스크 안에서 이어 물은 것만 보이고, 보낼 곳은 그 세션의 마지막 일이다', () => {
+    const chat = quickChat(jobs, 'b');
+    expect(chat.messages.map((m) => m.id)).toEqual(['b', 'c']);
+    expect(chat.session).toBe('b');
+    expect(chat.replyTo).toBe('c');
+    expect(quickChat(jobs, null).replyTo).toBeNull();
+  });
+
+  it('세션 목록은 처음 태스크만 최근 것부터, 도는 일 개수를 센다', () => {
+    const chat = quickChat(jobs, null);
+    expect(chat.sessions.map((s) => s.id)).toEqual(['b', 'a']);
+    expect(chat.sessions[0]!.live).toBe(true);
+    expect(chat.live).toBe(1);
+  });
+
+  it('없어진 세션을 고르고 있으면 Main 으로 돌아가고, 대화는 최근 여섯 개만', () => {
+    expect(quickChat(jobs, 'zz').session).toBeNull();
+    const many = Array.from({ length: 9 }, (_, i) => turn(`m${i}`, `1${i}`, 'done'));
+    expect(quickChat(many, null).messages.map((m) => m.id)).toEqual(['m3', 'm4', 'm5', 'm6', 'm7', 'm8']);
+  });
+});
+
+describe('대화창 자리: 델피가 화면 어디 있느냐에 따라 위·아래·왼쪽·오른쪽', () => {
+  const area = { x: 0, y: 0, width: 1440, height: 900 };
+  const size = { width: 392, height: 560 };
+  const pet = (x: number, y: number) => ({ x, y, width: 120, height: 140 });
+
+  it('아래쪽에 있으면 위로, 가운데 맞춰 띄운다', () => {
+    expect(placeQuick(pet(700, 740), area, size)).toEqual({ side: 'above', x: 564, y: 172 });
+  });
+
+  it('위쪽에 있으면 아래로 띄운다', () => {
+    expect(placeQuick(pet(700, 20), area, size)).toMatchObject({ side: 'below', y: 168 });
+  });
+
+  it('위아래 다 자리가 없으면 넓은 옆으로(오른쪽 끝이면 왼쪽, 왼쪽 끝이면 오른쪽)', () => {
+    expect(placeQuick(pet(1300, 380), area, size)).toMatchObject({ side: 'left', x: 900 });
+    expect(placeQuick(pet(10, 380), area, size)).toMatchObject({ side: 'right', x: 138 });
+  });
+
+  it('화면 밖으로 나가지 않는다', () => {
+    const p = placeQuick(pet(1400, 760), area, size);
+    expect(p.x + size.width).toBeLessThanOrEqual(1440);
+    const q = placeQuick(pet(1300, 380), area, size);
+    expect(q.y).toBeGreaterThanOrEqual(0);
+    expect(q.y + size.height).toBeLessThanOrEqual(900);
   });
 });

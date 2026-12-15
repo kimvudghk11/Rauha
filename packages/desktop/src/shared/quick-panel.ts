@@ -10,12 +10,18 @@ export const QUICK_IPC = {
   add: 'quick:add',
   openMain: 'quick:open-main',
   hide: 'quick:hide',
+  /** 창 → main: 대화창에서 말하기(세션 null 이면 Main 에 새 일) */
+  say: 'quick:say',
+  /** 창 → main: 대화창 세션 고르기 */
+  session: 'quick:session',
+  /** 창 → main: 예전 우클릭 메뉴(탭·Docker·회의·마이크) */
+  menu: 'quick:menu',
   fit: 'quick:fit',
 } as const;
 
 export const isQuickChannel = (channel: string): boolean => channel.startsWith('quick:');
 
-export type QuickMode = 'home' | 'todo' | 'memo';
+export type QuickMode = 'home' | 'chat' | 'todo' | 'memo';
 
 export interface QuickApproval {
   readonly id: string;
@@ -38,6 +44,27 @@ export interface QuickView {
   readonly job: QuickJob | null;
   /** 방금 한 일의 결과 한 줄(넣었어요·실패 이유) */
   readonly notice: string | null;
+  readonly chat: QuickChat;
+}
+
+export interface QuickMessage {
+  readonly id: string;
+  readonly me: string;
+  readonly reply: string;
+  readonly live: boolean;
+  readonly stopped: boolean;
+}
+
+export interface QuickChat {
+  /** 고른 세션(처음 태스크 id), Main 이면 null */
+  readonly session: string | null;
+  readonly title: string;
+  readonly messages: readonly QuickMessage[];
+  /** 세션에서 말하면 이 일에 이어 붙인다. Main 이면 null(새 일) */
+  readonly replyTo: string | null;
+  readonly sessions: readonly { readonly id: string; readonly title: string; readonly live: boolean }[];
+  /** 지금 도는 일 개수 */
+  readonly live: number;
 }
 
 export interface QuickBridge {
@@ -46,6 +73,9 @@ export interface QuickBridge {
   add(kind: 'todo' | 'memo', text: string): void;
   openMain(jobId: string | null): void;
   hide(): void;
+  say(text: string): void;
+  session(id: string | null): void;
+  menu(): void;
   fit(height: number): void;
   onView(listener: (view: QuickView) => void): void;
 }
@@ -57,6 +87,12 @@ interface JobFacts {
   readonly lastLine: string | null;
   readonly result: string | null;
   readonly stopReason: string | null;
+}
+
+interface TurnFacts extends JobFacts {
+  readonly queuedAt: string;
+  readonly thread: string | null;
+  readonly inTask: boolean;
 }
 
 const LINE_MAX = 160;
@@ -72,4 +108,52 @@ export function quickJob(jobs: readonly JobFacts[], preferId: string | null): Qu
   if (pick === undefined) return null;
   const line = live(pick) ? (pick.lastLine ?? 'Working…') : pick.status === 'stopped' ? (pick.stopReason ?? 'Stopped') : (pick.result ?? 'Done');
   return { id: pick.id, request: short(pick.request), live: live(pick), line: short(line) };
+}
+
+const REPLY_MAX = 600;
+const SHOWN = 6;
+const SESSIONS = 8;
+const isLive = (j: JobFacts): boolean => j.status === 'queued' || j.status === 'running' || j.status === 'waiting';
+const clip = (t: string, max: number): string => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
+
+/** 우클릭 대화창: Main(태스크 안에서 이어 물은 것 빼고) 또는 고른 세션의 최근 대화 */
+export function quickChat(jobs: readonly TurnFacts[], session: string | null): QuickChat {
+  const byTime = [...jobs].sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
+  const roots = byTime.filter((j) => j.thread === null);
+  const picked = session !== null && roots.some((r) => r.id === session) ? session : null;
+  const turns = picked === null ? byTime.filter((j) => !j.inTask) : byTime.filter((j) => j.id === picked || (j.thread === picked && j.inTask));
+  const reply = (j: TurnFacts): string => clip((isLive(j) ? (j.lastLine ?? 'Working…') : j.status === 'stopped' ? (j.stopReason ?? 'Stopped') : (j.result ?? 'Done')).trim(), REPLY_MAX);
+  return {
+    session: picked,
+    title: picked === null ? 'Main' : short(roots.find((r) => r.id === picked)!.request),
+    messages: turns.slice(-SHOWN).map((j) => ({ id: j.id, me: clip(j.request.trim(), REPLY_MAX), reply: reply(j), live: isLive(j), stopped: j.status === 'stopped' })),
+    replyTo: picked === null ? null : (turns.at(-1)?.id ?? null),
+    sessions: [...roots].reverse().slice(0, SESSIONS).map((r) => ({ id: r.id, title: short(r.request), live: byTime.some((j) => (j.id === r.id || j.thread === r.id) && isLive(j)) })),
+    live: jobs.filter(isLive).length,
+  };
+}
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export type QuickSide = 'above' | 'below' | 'left' | 'right';
+
+const GAP = 8;
+
+/** 대화창 자리: 위(델피가 아래쪽일 때) → 아래 → 위아래 다 모자라면 넓은 옆. 늘 화면 안 */
+export function placeQuick(pet: Box, area: Box, size: { width: number; height: number }): { side: QuickSide; x: number; y: number } {
+  const clampX = (x: number): number => Math.round(Math.min(Math.max(area.x, x), area.x + area.width - size.width));
+  const clampY = (y: number): number => Math.round(Math.min(Math.max(area.y, y), area.y + area.height - size.height));
+  const room = { above: pet.y - area.y, below: area.y + area.height - (pet.y + pet.height), left: pet.x - area.x, right: area.x + area.width - (pet.x + pet.width) };
+  const midX = clampX(pet.x + pet.width / 2 - size.width / 2);
+  const need = size.height + GAP;
+  if (room.above >= need && room.above >= room.below) return { side: 'above', x: midX, y: pet.y - GAP - size.height };
+  if (room.below >= need) return { side: 'below', x: midX, y: pet.y + pet.height + GAP };
+  if (room.above >= need) return { side: 'above', x: midX, y: pet.y - GAP - size.height };
+  const midY = clampY(pet.y + pet.height / 2 - size.height / 2);
+  return room.left >= room.right ? { side: 'left', x: clampX(pet.x - GAP - size.width), y: midY } : { side: 'right', x: clampX(pet.x + pet.width + GAP), y: midY };
 }
