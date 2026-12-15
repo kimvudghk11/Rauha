@@ -104,6 +104,13 @@ const api: RauhaApi = {
       ipcRenderer.on(DATA_IPC.todoChanged, (_e, list) => listener(list));
     },
   },
+  memo: {
+    get: () => ipcRenderer.invoke(DATA_IPC.memoGet),
+    apply: (op) => ipcRenderer.invoke(DATA_IPC.memoApply, op),
+    onChange: (listener) => {
+      ipcRenderer.on(DATA_IPC.memoChanged, (_e, memos) => listener(memos));
+    },
+  },
   records: {
     get: () => ipcRenderer.invoke(DATA_IPC.recordsGet),
     apply: (op) => ipcRenderer.invoke(DATA_IPC.recordsApply, op),

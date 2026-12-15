@@ -1,5 +1,18 @@
 # 변경 이력
 
+## 2026-12-15 바탕화면 델피: 누르면 빠른 창(허락·이어 묻기), 우클릭 할 일·메모·탭 바로가기, 할 일 탭 메모
+
+`docs/design/desk-pet-upgrade.md` 의 남은 단계(2·4·5)를 그대로 구현했다.
+- 델피를 누르면 델피 옆에 작은 창(`quick.html`, `main/pet/quick-panel.ts`)이 뜬다. 허락을 기다리는 것이 있으면 목록과 "Allow once / Deny"(질문 카드는 "Open in rauha"), 도는 일이 있으면 요청·마지막 줄과 입력칸(Enter 로 그 일에 이어 보냄). 둘 다 없으면 예전처럼 rauha 창(또는 화면 질문 답)을 연다.
+- 허락 요청이 새로 오면 델피가 "허락이 필요해요! 저를 눌러 주세요." 하고 알린다.
+- 우클릭에 "할 일 추가…", "메모 남기기…" — 같은 작은 창에서 한 줄(메모는 여러 줄)을 받아 할 일 카드·메모로 넣는다.
+- 우클릭 "탭 바로가기": 채팅·할 일·Git·Docker·DB·코드 탭 열기, Docker 실행 수 한 줄과 컨테이너별 시작·정지·재시작(1.5초 안에 못 읽으면 탭 열기만). 결과는 델피 말풍선으로 알린다. commit·push·DB 쓰기 같은 위험한 조작은 넣지 않았다.
+- 할 일 탭에 "Memo" 하위 탭: 쓰기(Ctrl/⌘+Enter)·고치기·지우기. 저장은 앱 데이터 `memos.json`(`MemoService`, 엔티티 `MemoList`).
+- 새 통로 `quick:*` 는 빠른 창에서 온 것만 받는다(`ipc-guard` 와 같은 `isSender` 확인). 허락 답은 once·deny 만 받는다.
+- `IPC.followUp` 처리기 본문을 `followUpFn` 으로 빼서 빠른 창과 같이 쓴다(동작 같음).
+- 시험: `memo.spec`, `memo-service.spec`, `quick-panel.spec`, `pet-tools.spec`. `yarn typecheck` 오류 0, `yarn test` 539개 파일 6599개 통과(16개 건너뜀), `yarn build` 통과(quick 번들 생성 확인).
+- 안 한 것: git fetch 가벼운 조작(작업 폴더에 레포가 여럿일 수 있어 어느 레포를 fetch 할지 정하지 않았다. Git 탭 열기만 있다). 실제 화면에서 빠른 창·메뉴 모습은 Electron 을 띄워 보지 않았다.
+
 ## 2026-12-15 업데이트가 한 번에 안 되던 것·진행 창 깜빡임, 델피 찡그림, 델피 먼저 나오기, 세션 아끼는 지침
 
 - 맥 업데이트가 한 번에 안 되고 몇 번 다시 눌러야 하던 것: `update-swap.log` 에 `cp: ... fcopyfile failed: Unknown error: 1000` 이 파일마다 찍히고 `실패 copy` 로 끝났다(12-15 18:04, 11-22 13:24). 두 번 다 다음 시도에서 성공했다. 교체 스크립트의 복사를 `cp -R` 에서 `ditto` 로 바꾸고, 실패하면 2초 쉬고 세 번까지 다시 한다(`shared/update-install.ts`). 오류 1000 의 근본 원인(dmg 마운트 직후 읽기 문제로 보임)은 확정하지 못했고, 재시도로 사용자가 다시 누르지 않게 했다.

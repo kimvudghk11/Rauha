@@ -129,6 +129,12 @@ import { registerPluginIpc } from './plugins/plugin-ipc.js';
 import type { PluginService } from './plugins/plugin-service.js';
 import { summarizeRequest } from '../shared/approval-summary.js';
 import { TodoStore } from './data/todo-store.js';
+import { MemoService } from './data/memo-service.js';
+import { QuickPanel } from './pet/quick-panel.js';
+import { isQuickChannel, QUICK_IPC, quickJob, type QuickMode, type QuickView } from '../shared/quick-panel.js';
+import { ACTION_LABEL, PET_TABS, petDockerMenu, type ContainerAction, type PetDocker } from '../shared/pet-tools.js';
+import type { DockerService } from './docker/docker-service.js';
+import type { JobView } from '../shared/ipc.js';
 import { TodoService } from './data/todo-service.js';
 import { NotebookService } from './data/notebook-service.js';
 import { NOTEBOOK_IPC } from '../shared/notebook-api.js';
@@ -164,6 +170,12 @@ let window: BrowserWindow | null = null;
 let deskDelfi: DeskDelfi | null = null;
 /** 단축키로 화면을 찍어 묻는 떠 있는 질문 창(앱이 준비되면 만든다) */
 let askPanel: AskPanel | null = null;
+let quickPanel: QuickPanel | null = null;
+let quickMode: QuickMode = 'home';
+let quickNotice: string | null = null;
+let quickPending = 0;
+let followUpFn: ((parentId: unknown, raw: unknown, inTask: unknown) => JobView | null) | null = null;
+let dockerRef: DockerService | null = null;
 let screenAsk: ScreenAsk | null = null;
 /** 회의 비서(받아쓰기 → 요약 + 내 할 일). 앱이 준비되면 만든다 */
 let meeting: MeetingService | null = null;
@@ -177,6 +189,7 @@ let activityRecorder: ActivityRecorder | null = null;
 guardIpcMain(ipcMain, (event, channel) => {
   if (isPetChannel(channel)) return deskDelfi?.isSender(event) === true;
   if (isAskChannel(channel)) return askPanel?.isSender(event) === true;
+  if (isQuickChannel(channel)) return quickPanel?.isSender(event) === true;
   if (isMeetingChannel(channel)) return meetingWindow?.isSender(event) === true;
   const e = event as IpcMainInvokeEvent;
   const frame = e.senderFrame ?? null;
@@ -300,6 +313,7 @@ const approvals = new Approvals({
   onChange: (pending) => {
     window?.webContents.send(IPC.approvals, pending.map((p) => approvalView(p, settings.protectedBranches)));
     refreshTray();
+    refreshQuick();
   },
 });
 
@@ -508,6 +522,7 @@ async function startRunner(): Promise<JobRunner> {
       refreshTray(board.jobs);
       deskDelfi?.observe(board.jobs.map((j) => ({ id: j.id, over: j.isOver, done: j.status === 'done' })));
       screenAsk?.boardChanged((id) => view.jobs.find((j) => j.id === id) ?? null);
+      refreshQuick();
       void chatHistoryReady.then(() => chatHistory.observe(view.jobs));
       for (const job of board.jobs) {
         if (!job.isOver) continue;
@@ -605,6 +620,7 @@ function readSmallText(path: string): string | null {
   }
 }
 /** rauha 노트(기억·항상 룰): 작업 폴더가 아니라 데이터 폴더에 남아 모든 팀원 호출에 붙는다 */
+const memoService = new MemoService(join(dataDir, 'memos.json'), (memos) => window?.webContents.send(DATA_IPC.memoChanged, memos));
 const notebookService = NotebookService.open({
   file: join(dataDir, 'notebook.json'),
   home,
@@ -1387,6 +1403,8 @@ void app.whenReady().then(async () => {
     return notebookService.get();
   });
   ipcMain.handle(DATA_IPC.todoGet, () => todoService.get());
+  ipcMain.handle(DATA_IPC.memoGet, () => memoService.get());
+  ipcMain.handle(DATA_IPC.memoApply, (_e, op: unknown) => memoService.apply(op));
   ipcMain.handle(DATA_IPC.todoApply, (_e, op: unknown) => todoService.apply(op));
   ipcMain.handle(DATA_IPC.recordsGet, () => recordService.get());
   ipcMain.handle(DATA_IPC.recordsApply, (_e, op: unknown) => recordService.apply(op));
@@ -1405,7 +1423,7 @@ void app.whenReady().then(async () => {
     },
   });
   codeFiles = registerWorkbench(ipcMain, { workFolder: () => process.env['RAUHA_WORK_DIR'] ?? settings.workFolder ?? null, send: (channel, event) => window?.webContents.send(channel, event), onQuit: (cleanup) => app.on('before-quit', cleanup), trash: (abs) => shell.trashItem(abs), reveal: (abs) => shell.showItemInFolder(abs) });
-  registerDockerIpc(ipcMain, { workDir: () => process.env['RAUHA_WORK_DIR'] ?? settings.workFolder ?? null, send: (channel, event) => window?.webContents.send(channel, event), onQuit: (cleanup) => app.on('before-quit', cleanup) });
+  dockerRef = registerDockerIpc(ipcMain, { workDir: () => process.env['RAUHA_WORK_DIR'] ?? settings.workFolder ?? null, send: (channel, event) => window?.webContents.send(channel, event), onQuit: (cleanup) => app.on('before-quit', cleanup) });
   // AWS 탭: .ovpn 으로 VPN(OpenVPN), AWS 프로필. DB 탭이 "서버에 못 닿음" 안내에 VPN 상태를 쓰므로 먼저 만든다
   const awsParts = registerAwsIpc(ipcMain, {
     dataDir,
@@ -1879,7 +1897,8 @@ void app.whenReady().then(async () => {
   });
   // 이어서 묻기: 같은 레포에서, 그 태스크의 앞 대화 전체·일했던 팀원을 맥락으로 붙인 새 작업. 화면에는 사용자가 쓴 말만 요청으로 보인다.
   // inTask(태스크 안에서 보냄)면 Main 에 새 카드 없이 그 태스크 대화로 쌓인다. 앞 작업은 작업판에 없으면(앱을 다시 켬) 대화 기록에서 찾는다
-  ipcMain.handle(IPC.followUp, (_e, parentId: unknown, raw: unknown, inTask: unknown) => {
+  ipcMain.handle(IPC.followUp, (_e, parentId: unknown, raw: unknown, inTask: unknown) => followUpFn?.(parentId, raw, inTask) ?? null);
+  followUpFn = (parentId: unknown, raw: unknown, inTask: unknown): JobView | null => {
     const text = followUpText(raw);
     if (typeof parentId !== 'string' || text === null || !submitReady()) return null;
     const live = boardView(runner.board, threads).jobs;
@@ -1898,7 +1917,7 @@ void app.whenReady().then(async () => {
     const root = jobRepoRoots.get(parentId) ?? jobRepoRoots.get(rootId);
     if (root !== undefined) followRoot.set(next.id, root);
     return boardView(runner.board, threads).jobs.find((j) => j.id === next.id) ?? null;
-  });
+  };
   ipcMain.on(IPC.stop, (_e, id: unknown) => {
     if (typeof id !== 'string') return;
     runner.stop(id);
@@ -2198,6 +2217,82 @@ async function screenAskSelfTest(ask: ScreenAsk, panel: AskPanel, question: stri
   log('시간 넘김');
 }
 
+/** 델피 빠른 창에 보일 것: 허락 기다림·지금 일 */
+function quickNow(): QuickView {
+  const pending = approvals.pending().map((p) => approvalView(p, settings.protectedBranches));
+  const jobs = runnerRef === null ? [] : boardView(runnerRef.board, threads).jobs;
+  return {
+    mode: quickMode,
+    notice: quickNotice,
+    approvals: pending.map((v) => ({ id: v.id, who: v.roleName, headline: v.summary.headline, simple: v.ask === null })),
+    job: quickJob(jobs, deskDelfi?.lastJobId ?? null),
+  };
+}
+
+/** 허락이 새로 오면 델피가 알리고, 빠른 창이 떠 있으면 다시 그린다 */
+function refreshQuick(): void {
+  const n = approvals.pending().length;
+  if (n > quickPending) deskDelfi?.tell('허락이 필요해요! 저를 눌러 주세요.');
+  quickPending = n;
+  if (quickPanel?.visible === true) quickPanel.update(quickNow());
+}
+
+/** 홈(누름)은 허락 기다림이나 도는 일이 있을 때만 연다. 없으면 false(예전처럼 rauha 창) */
+function openQuick(mode: QuickMode, anchor: { x: number; y: number; width: number; height: number }): boolean {
+  quickMode = mode;
+  quickNotice = null;
+  const view = quickNow();
+  if (mode === 'home' && view.approvals.length === 0 && view.job?.live !== true) return false;
+  quickPanel ??= new QuickPanel({ preload: join(__dirname, 'quick-preload.cjs'), page: join(__dirname, 'renderer', 'quick.html') });
+  quickPanel.open(view, anchor);
+  return true;
+}
+
+function quickSay(text: string): void {
+  quickNotice = text;
+  quickPanel?.update(quickNow());
+}
+
+function registerQuickIpc(): void {
+  ipcMain.on(QUICK_IPC.answer, (_e, id: unknown, kind: unknown) => {
+    if (typeof id === 'string' && (kind === 'once' || kind === 'deny')) approvals.answer(id, answerFor({ kind }));
+  });
+  ipcMain.on(QUICK_IPC.followUp, (_e, jobId: unknown, text: unknown) => quickSay(followUpFn?.(jobId, text, true) == null ? '보내지 못했어요. rauha 에서 이어 주세요.' : '보냈어요.'));
+  ipcMain.on(QUICK_IPC.add, (_e, kind: unknown, text: unknown) => {
+    if (typeof text !== 'string') return;
+    const done = kind === 'memo'
+      ? memoService.apply({ kind: 'add', text }).then((r) => (r.ok ? '메모를 남겼어요.' : r.error))
+      : addOneTodo({ title: text.trim().slice(0, 200), note: '', checklist: [] }).then(() => '할 일에 넣었어요.');
+    void done.catch((e: unknown) => (e instanceof Error ? e.message : String(e))).then(quickSay);
+  });
+  ipcMain.on(QUICK_IPC.openMain, (_e, jobId: unknown) => {
+    quickPanel?.hide();
+    showFromTray(typeof jobId === 'string' ? { job: jobId } : null);
+  });
+  ipcMain.on(QUICK_IPC.hide, () => quickPanel?.hide());
+  ipcMain.on(QUICK_IPC.fit, (_e, h: unknown) => quickPanel?.fit(Number(h)));
+}
+
+/** 델피 우클릭 "탭 바로가기": 탭 열기 + Docker 컨테이너 시작·정지·재시작(1.5초 안에 못 읽으면 탭 열기만) */
+async function petToolMenu(): Promise<MenuItemConstructorOptions[]> {
+  const tabs: MenuItemConstructorOptions[] = PET_TABS.map((t) => ({ label: `${t.label} 탭 열기`, click: () => showFromTray({ tab: t.tab }) }));
+  const docker = dockerRef;
+  if (docker === null) return tabs;
+  const read: Promise<PetDocker> = docker.containers().then((r) => (r.ok ? { kind: 'ok', containers: r.data.containers } : { kind: 'failed', reason: r.failure.title }));
+  const slow = new Promise<PetDocker>((r) => setTimeout(() => r({ kind: 'slow' }), 1500));
+  const menu = petDockerMenu(await Promise.race([read, slow]).catch((): PetDocker => ({ kind: 'failed', reason: 'Docker 를 읽지 못했어요' })));
+  const run = (action: ContainerAction, id: string, name: string): void =>
+    void docker[action](id).then((r) => deskDelfi?.tell(r.ok ? `${name} ${ACTION_LABEL[action]}했어요.` : `${name} ${ACTION_LABEL[action]} 실패: ${r.failure.title}`));
+  const containers: MenuItemConstructorOptions[] = menu.items.map((c) => ({ label: c.label, submenu: c.actions.map((a) => ({ label: ACTION_LABEL[a], click: () => run(a, c.id, c.label.slice(2)) })) }));
+  return [
+    ...tabs,
+    { type: 'separator' },
+    { label: menu.summary, enabled: false },
+    ...containers,
+    ...(menu.more > 0 ? [{ label: `그 밖 ${menu.more}개는 Docker 탭에서`, click: () => showFromTray({ tab: 'docker' }) }] : []),
+  ];
+}
+
 /** 바탕화면 델피: 시험 실행(가짜 팀)에서는 띄우지 않는다(RAUHA_DESK_DELFI=1 이면 띄운다) */
 function startDeskDelfi(): void {
   if (deskDelfi !== null || (isAutomatedRun(process.env) && process.env['RAUHA_DESK_DELFI'] !== '1')) return;
@@ -2209,6 +2304,8 @@ function startDeskDelfi(): void {
     submit: (text) => submitJob(text),
     openMain: (jobId) => showFromTray(jobId === null ? null : { job: jobId }),
     meetingItems: () => meetingMenuItems(),
+    openQuick: (mode, anchor) => openQuick(mode, anchor),
+    toolItems: () => petToolMenu(),
     openAsk: (jobId) => screenAsk?.reopen(jobId, runnerRef === null ? null : (boardView(runnerRef.board, threads).jobs.find((j) => j.id === jobId) ?? null)),
     log: (text) => appLog.record('main', `[델피] ${text}`),
     look: () => ({ characterSet: settings.characterSet, role: settings.deskPetRoles[settings.characterSet] ?? 'intake' }),
@@ -2221,6 +2318,7 @@ function startDeskDelfi(): void {
     },
   });
   deskDelfi.register(ipcMain);
+  registerQuickIpc();
   deskDelfi.start();
   refreshTray();
   // 확인용: RAUHA_DELFI_FEED=a.wav;b.wav 면 진짜 마이크 대신 그 소리(16kHz 모노)를 차례로 들려준다.

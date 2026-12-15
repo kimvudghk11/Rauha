@@ -4,6 +4,7 @@ import { BrowserWindow, Menu, screen, type MenuItemConstructorOptions, type IpcM
 import { DeskPet, handsOver, INTRO_MS, lookAt } from '../../shared/desk-pet.js';
 import { passesMouseThrough } from '../../shared/pet-drag.js';
 import { PET_IPC, type MicState, type PetView } from '../../shared/desk-pet-ipc.js';
+import type { QuickMode } from '../../shared/quick-panel.js';
 import { Ear } from '../../shared/voice/ear.js';
 import { mfcc } from '../../shared/voice/mfcc.js';
 import { SpokenText } from '../../shared/voice/spoken.js';
@@ -27,6 +28,10 @@ export interface DeskDelfiDeps {
   openMain(jobId: string | null): void;
   /** 화면 질문의 답으로 질문 창 다시 열기(화면 보고 묻기가 없으면 없음) */
   openAsk?(jobId: string): void;
+  /** 빠른 창(허락·이어 묻기·할 일·메모)을 델피 옆에 연다. 보일 것이 없어 열지 않았으면 false */
+  openQuick?(mode: QuickMode, anchor: { x: number; y: number; width: number; height: number }): boolean;
+  /** 오른쪽 클릭의 "탭 바로가기" 하위 메뉴 */
+  toolItems?(): Promise<MenuItemConstructorOptions[]>;
   /** 오른쪽 클릭 메뉴에 넣을 회의 항목(회의 비서가 없으면 빈 목록) */
   meetingItems?(): MenuItemConstructorOptions[];
   log(text: string): void;
@@ -116,8 +121,12 @@ export class DeskDelfi {
       });
     });
     ipc.on(PET_IPC.hover, (_e, on: unknown) => this.window?.setIgnoreMouseEvents(passesMouseThrough(on === true, this.grab !== null), { forward: true }));
-    ipc.on(PET_IPC.click, () => (this.lastFromScreen && this.lastJob !== null && this.deps.openAsk !== undefined ? this.deps.openAsk(this.lastJob) : this.deps.openMain(this.lastJob)));
-    ipc.on(PET_IPC.menu, () => this.popupMenu());
+    ipc.on(PET_IPC.click, () => {
+      if (this.quick('home')) return;
+      if (this.lastFromScreen && this.lastJob !== null && this.deps.openAsk !== undefined) this.deps.openAsk(this.lastJob);
+      else this.deps.openMain(this.lastJob);
+    });
+    ipc.on(PET_IPC.menu, () => void this.popupMenu());
     ipc.on(PET_IPC.dragStart, () => this.startDrag());
     ipc.on(PET_IPC.dragEnd, () => this.endDrag());
     ipc.on(PET_IPC.micFailed, (_e, reason: unknown) => {
@@ -402,11 +411,30 @@ export class DeskDelfi {
     this.say(`"델피"라고 ${WAKE_SAMPLES_NEEDED}번, 한 번씩 쉬면서 불러 주세요.`, 10_000);
   }
 
-  private popupMenu(): void {
+  /** 델피가 마지막으로 맡은 일 */
+  get lastJobId(): string | null {
+    return this.lastJob;
+  }
+
+  private quick(mode: QuickMode): boolean {
     const w = this.window;
-    if (w === null) return;
+    if (w === null || w.isDestroyed() || this.deps.openQuick === undefined) return false;
+    return this.deps.openQuick(mode, w.getBounds());
+  }
+
+  private async popupMenu(): Promise<void> {
+    const tools = await (this.deps.toolItems?.() ?? Promise.resolve([])).catch(() => []);
+    const w = this.window;
+    if (w === null || w.isDestroyed()) return;
     Menu.buildFromTemplate([
       { label: 'rauha 열기', click: () => this.deps.openMain(this.lastJob) },
+      ...(this.deps.openQuick === undefined
+        ? []
+        : [
+            { label: '할 일 추가…', click: () => void this.quick('todo') },
+            { label: '메모 남기기…', click: () => void this.quick('memo') },
+          ]),
+      ...(tools.length === 0 ? [] : [{ label: '탭 바로가기', submenu: tools }]),
       { type: 'separator' },
       ...(this.deps.meetingItems?.() ?? []),
       { type: 'separator' },

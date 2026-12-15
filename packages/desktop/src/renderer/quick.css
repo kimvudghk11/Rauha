@@ -1,0 +1,12 @@
+/* 델피 빠른 창: 허락 기다림 · 지금 일 · 입력 한 줄. 창 높이는 내용에 맞춰 main 이 늘린다 */
+html, body { background: var(--card); overflow: hidden; }
+.quick { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border2); border-radius: var(--r-md); background: var(--card); box-sizing: border-box; }
+.quick h4 { margin: 0; font-size: var(--fs-sm); color: var(--dim); font-weight: 600; }
+.quick-item { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.quick-item .who { font-size: var(--fs-sm); color: var(--dim); }
+.quick-item .btns { display: flex; gap: 6px; justify-content: flex-end; }
+.quick-line { color: var(--dim); font-size: var(--fs-sm); }
+.quick-input { width: 100%; min-height: 36px; max-height: 120px; resize: none; background: var(--input); border: 1px solid var(--accent); border-radius: var(--r-sm); padding: 8px 10px; color: var(--text); font: inherit; outline: none; box-sizing: border-box; }
+.quick-notice { font-size: var(--fs-sm); color: var(--accentfg); }
+.quick-foot { display: flex; justify-content: space-between; align-items: center; }
+.quick-link { color: var(--accentfg); cursor: pointer; background: none; border: none; padding: 0; font: inherit; }
