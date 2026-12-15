@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claudeMdImports, expandClaudeMd } from './claude-md.js';
+import { claudeMdImports, claudeMdRoot, expandClaudeMd } from './claude-md.js';
 
 const HOME = '/Users/me';
 
@@ -47,5 +47,12 @@ describe('~/.claude/CLAUDE.md 의 @import', () => {
   it('Windows 경로도 같은 규칙으로 푼다', () => {
     const files: Record<string, string> = { 'C:/Users/me/.claude/CLAUDE.md': '@~/repos/r/RULES.md', 'C:/Users/me/repos/r/RULES.md': '규칙' };
     expect(expandClaudeMd('C:/Users/me/.claude/CLAUDE.md', (p) => files[p] ?? null, 'C:/Users/me').files).toEqual(['C:/Users/me/.claude/CLAUDE.md', 'C:/Users/me/repos/r/RULES.md']);
+  });
+});
+
+describe('rauha 가 붙일 CLAUDE.md 고르기', () => {
+  it('~/.claude/CLAUDE.rauha.md(rauha 용 요약본)가 있으면 그것을, 없으면 원래 CLAUDE.md 를 읽는다', () => {
+    expect(claudeMdRoot('/Users/me', (p) => p === '/Users/me/.claude/CLAUDE.rauha.md')).toBe('/Users/me/.claude/CLAUDE.rauha.md');
+    expect(claudeMdRoot('/Users/me', () => false)).toBe('/Users/me/.claude/CLAUDE.md');
   });
 });
