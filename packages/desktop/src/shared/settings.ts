@@ -2,7 +2,7 @@ import { DEFAULT_ASK_SHORTCUT, parseShortcut } from './screen-ask.js';
 import { DEFAULT_PROTECTED_BRANCHES } from './approval-summary.js';
 import { parseAutoSaveMode, type AutoSaveMode } from './auto-save.js';
 import { ModelNames, ModelSettingsDto, type ModelTier } from '@rauha/core/jobs';
-import { DEFAULT_CHARACTER_SET, toCharacterSetId, type CharacterSetId } from './character-set-ids.js';
+import { CHARACTER_SET_IDS, DEFAULT_CHARACTER_SET, toCharacterSetId, type CharacterSetId } from './character-set-ids.js';
 import { GitAccounts, type GitAccount } from './my-work.js';
 
 /** 알림을 켜고 끄는 항목. 단계 넘어감은 기본 꺼짐이다. */
@@ -49,6 +49,8 @@ export interface Settings {
   readonly awsAccount: string | null;
   /** 캐릭터 테마(세트) id. 모르는 값은 기본(바다 친구들)이다. */
   readonly characterSet: CharacterSetId;
+  /** 바탕화면 델피로 세울 캐릭터(역할 id): 테마마다 따로 고른다. 안 고른 테마는 지배인 자리(intake) */
+  readonly deskPetRoles: Readonly<Partial<Record<CharacterSetId, string>>>;
   /** 편집기 자동 저장(기본 끔) */
   readonly autoSave: AutoSaveMode;
   /** 최근에 쓴 작업 폴더(맨 앞이 가장 최근, 최대 5개). 고르는 것만 돕고, 열기 전 허락은 따로 받는다. */
@@ -105,6 +107,7 @@ export const DEFAULT_SETTINGS: Settings = {
   awsRegion: null,
   awsAccount: null,
   characterSet: DEFAULT_CHARACTER_SET,
+  deskPetRoles: {},
   autoSave: 'off',
   recentFolders: [],
   models: ModelNames.defaults().toRecord(),
@@ -175,6 +178,7 @@ export function parseSettings(input: unknown): Settings {
     awsRegion: text(input['awsRegion']),
     awsAccount: text(input['awsAccount']),
     characterSet: toCharacterSetId(input['characterSet']),
+    deskPetRoles: deskPetRoles(input['deskPetRoles']),
     autoSave: parseAutoSaveMode(input['autoSave']),
     recentFolders: folders(input['recentFolders']),
     models: ModelSettingsDto.from(input['models']).toRecord(),
@@ -182,6 +186,17 @@ export function parseSettings(input: unknown): Settings {
     screenAsk: screenAsk(input['screenAsk'], DEFAULT_SETTINGS.screenAsk.shortcut),
     dayMemory: dayMemory(input['dayMemory']),
   };
+}
+
+/** 테마 id → 역할 id. 모르는 테마·모양이 이상한 역할은 버린다(그리기 쪽이 모르는 역할은 지배인으로 되돌린다) */
+function deskPetRoles(v: unknown): Readonly<Partial<Record<CharacterSetId, string>>> {
+  if (!isObject(v)) return {};
+  const out: Partial<Record<CharacterSetId, string>> = {};
+  for (const id of CHARACTER_SET_IDS) {
+    const role = Object.hasOwn(v, id) ? v[id] : undefined;
+    if (typeof role === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(role)) out[id] = role;
+  }
+  return out;
 }
 
 /**

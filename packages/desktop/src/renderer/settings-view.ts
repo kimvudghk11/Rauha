@@ -10,7 +10,9 @@ import type { UpdateFeed } from './update-view.js';
 import { createLoginControl } from './login-view.js';
 import { usageTooltip, type UsageFeed } from './usage-feed.js';
 import { diagnosticsText } from './diagnostics-text.js';
-import { CHARACTER_SETS } from './character-sets/index.js';
+import { CHARACTER_SETS, characterSetById } from './character-sets/index.js';
+import { CHARACTER_ROLES, setSprite, type CharacterRole } from './characters.js';
+import { select } from './todo-parts.js';
 import { AUTO_SAVE_MODES, autoSaveLabel, parseAutoSaveMode } from '../shared/auto-save.js';
 import { buildRecentFolders } from './recent-folders-view.js';
 import { ask } from './code-dialog.js';
@@ -375,8 +377,23 @@ export function buildSettings(api: SettingsApi, onLayout: (layout: 'A' | 'B' | '
     if (styleParts !== null) page.appendChild(section('Your style', ...styleParts.parts));
 
     // 캐릭터 컨셉: 드롭다운으로 고르면 모든 역할의 그림이 한 번에 바뀌고, 무대 5칸에서 대표 캐릭터가 움직인다
-    const picker = buildThemePicker(s.characterSet, (id) => void api.update({ characterSet: id }).then((next) => api.onCharacterSet?.(next.characterSet)));
-    page.appendChild(section('Character theme', picker, el('div', 'hint pad', `${CHARACTER_SETS.length} concepts. Changing it switches all teammates at once. Characters you picked per teammate in Team settings stay as they are.`)));
+    const deskRoleBox = el('div');
+    const paintDeskRole = (next: Settings): void => {
+      const set = characterSetById(next.characterSet);
+      const roleSelect = select(
+        CHARACTER_ROLES.map((r) => [r, setSprite(set, r).name] as const),
+        (next.deskPetRoles[next.characterSet] ?? 'intake') as CharacterRole,
+        (role) => void api.update({ deskPetRoles: { ...next.deskPetRoles, [next.characterSet]: role } }).then(paintDeskRole),
+      );
+      roleSelect.setAttribute('aria-label', 'Desktop character');
+      deskRoleBox.replaceChildren(row('Desktop character (this concept)', roleSelect));
+    };
+    paintDeskRole(s);
+    const picker = buildThemePicker(s.characterSet, (id) => void api.update({ characterSet: id }).then((next) => {
+      api.onCharacterSet?.(next.characterSet);
+      paintDeskRole(next);
+    }));
+    page.appendChild(section('Character theme', picker, deskRoleBox, el('div', 'hint pad', `${CHARACTER_SETS.length} concepts. Changing it switches all teammates at once. Characters you picked per teammate in Team settings stay as they are.`)));
 
     if (api.openExtensions !== undefined) {
       const go = el('button', 'btn', 'Open Extensions');

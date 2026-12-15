@@ -83,6 +83,43 @@ describe('바탕화면 델피', () => {
     expect(pet.bubble(3001)).toBeNull();
   });
 
+  it('집어 올리면 걷기를 멈추고 끌려가며, 끌려가는 자리는 화면 안으로 보정된다', () => {
+    const roaming = DeskPet.enter(area, size, 0).step(60_000, fixed(0.5));
+    const held = roaming.grab(60_100);
+    expect(held.mode).toBe('held');
+    expect(held.target).toBeNull();
+    const moved = held.moveTo({ x: 500, y: 400 }, 60_150);
+    expect(moved.pos).toEqual({ x: 500, y: 400 });
+    expect(held.moveTo({ x: -50, y: 99_999 }, 60_150).pos).toEqual({ x: 0, y: area.height - size.height });
+    expect(moved.step(70_000, fixed(0.5)).mode).toBe('held');
+  });
+
+  it('끌려가는 중이 아니면 moveTo 는 아무것도 바꾸지 않는다', () => {
+    const pet = DeskPet.enter(area, size, 0);
+    expect(pet.moveTo({ x: 5, y: 5 }, 10)).toBe(pet);
+    expect(pet.drop(10)).toBe(pet);
+  });
+
+  it('놓으면 잠깐 찡그리다가 다시 돌아다닌다', () => {
+    const dropped = DeskPet.enter(area, size, 0).grab(100).drop(200);
+    expect(dropped.mode).toBe('grumble');
+    expect(dropped.step(1000, fixed(0.5)).mode).toBe('grumble');
+    const after = dropped.step(1800, fixed(0.5));
+    expect(after.mode).toBe('roam');
+    expect(after.target).not.toBeNull();
+  });
+
+  it('끌려가는 동안에는 부름·일 시작이 모습을 바꾸지 않는다', () => {
+    const held = DeskPet.enter(area, size, 0).grab(100);
+    expect(held.call(150).mode).toBe('held');
+    expect(held.working(150).mode).toBe('held');
+  });
+
+  it('놓는 신호를 놓쳐도 오래 붙들려 있지 않는다', () => {
+    const held = DeskPet.enter(area, size, 0).grab(100);
+    expect(held.step(100 + 61_000, fixed(0.5)).mode).toBe('grumble');
+  });
+
   it('화면 크기가 바뀌면 새 화면 안으로 들어온다', () => {
     const pet = DeskPet.enter(area, size, 0).within({ x: 0, y: 0, width: 800, height: 600 });
     expect(pet.pos.x + size.width).toBeLessThanOrEqual(800);
