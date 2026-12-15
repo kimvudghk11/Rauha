@@ -138,7 +138,7 @@ import type { JobView } from '../shared/ipc.js';
 import { TodoService } from './data/todo-service.js';
 import { NotebookService } from './data/notebook-service.js';
 import { NOTEBOOK_IPC } from '../shared/notebook-api.js';
-import { expandClaudeMd } from '../shared/claude-md.js';
+import { claudeMdRoot, expandClaudeMd } from '../shared/claude-md.js';
 import { CLAUDE_COMMAND_IPC, claudeCommandPath, expandClaudeCommand } from '../shared/claude-commands.js';
 import { RecordStore } from './data/record-store.js';
 import { ChatHistoryStore } from './data/chat-history-store.js';
@@ -635,7 +635,7 @@ let claudeMdCache: { at: number; text: string } | null = null;
 function claudeMdText(): string {
   if (!claudeMdApplies(settings, currentWorkDir())) return '';
   if (claudeMdCache !== null && Date.now() - claudeMdCache.at < 20_000) return claudeMdCache.text;
-  const text = expandClaudeMd(join(home, '.claude', 'CLAUDE.md'), readSmallText, home).text;
+  const text = expandClaudeMd(claudeMdRoot(home, existsSync), readSmallText, home).text;
   claudeMdCache = { at: Date.now(), text };
   return text;
 }

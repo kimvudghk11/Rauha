@@ -72,3 +72,9 @@ export function expandClaudeMd(rootFile: string, read: (path: string) => string 
   const joined = parts.join('\n\n');
   return { text: joined.length > maxChars ? `${joined.slice(0, maxChars)}\n…(잘림)` : joined, files };
 }
+
+/** rauha 가 붙일 CLAUDE.md: rauha 용 요약본(~/.claude/CLAUDE.rauha.md)이 있으면 그것(매 턴·팀원마다 붙어서 짧게), 없으면 원래 것 */
+export function claudeMdRoot(home: string, exists: (path: string) => boolean): string {
+  const short = `${slash(home).replace(/\/+$/, '')}/.claude/CLAUDE.rauha.md`;
+  return exists(short) ? short : `${slash(home).replace(/\/+$/, '')}/.claude/CLAUDE.md`;
+}
