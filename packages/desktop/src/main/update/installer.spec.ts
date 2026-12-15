@@ -125,6 +125,26 @@ describe('앱 안 설치', () => {
     expect(seen.at(-1)).toEqual({ received: MIN_INSTALLER_BYTES + 1024, total: MIN_INSTALLER_BYTES + 1024 });
   });
 
+  it('작은 조각으로 와도 진행은 1%가 바뀔 때만 알린다(화면이 깜빡이지 않게)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const total = MIN_INSTALLER_BYTES + 1024;
+    const chunk = new Uint8Array(16 * 1024);
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (sent >= total) return c.close();
+        const n = Math.min(chunk.length, total - sent);
+        c.enqueue(chunk.subarray(0, n));
+        sent += n;
+      },
+    });
+    const t = setup({ body });
+    const { h, progress } = hooks();
+    await t.installer.run(REQUEST, h);
+    expect(progress.length).toBeLessThanOrEqual(101);
+    expect(progress.at(-1)).toBe(100);
+  });
+
   it('Downloads 같은 임시 위치에서 열린 맥 앱은 Applications에 설치하고 위치를 알린다', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     const t = setup({ execPath: '/private/var/folders/ab/T/AppTranslocation/X/d/Rauha.app/Contents/MacOS/Rauha' });

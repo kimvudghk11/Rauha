@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { BrowserWindow, Menu, screen, type MenuItemConstructorOptions, type IpcMain, type IpcMainEvent, type WebContents } from 'electron';
-import { DeskPet } from '../../shared/desk-pet.js';
+import { DeskPet, handsOver, INTRO_MS, lookAt } from '../../shared/desk-pet.js';
+import { passesMouseThrough } from '../../shared/pet-drag.js';
 import { PET_IPC, type MicState, type PetView } from '../../shared/desk-pet-ipc.js';
 import { Ear } from '../../shared/voice/ear.js';
 import { mfcc } from '../../shared/voice/mfcc.js';
@@ -57,6 +58,8 @@ export class DeskDelfi {
   /** 회의 받아쓰는 동안은 "델피~" 듣기를 멈춘다(마이크를 두 곳이 잡지 않게, 회의 말에 끼어들지 않게) */
   private meetingBusy = false;
   private lastView = '';
+  private shownAt = 0;
+  private introOver = false;
   /** 끌고 있는 동안: 커서와 창 왼쪽 위의 차이 */
   private grab: { readonly dx: number; readonly dy: number } | null = null;
   private lastJob: string | null = null;
@@ -112,7 +115,7 @@ export class DeskDelfi {
         this.push();
       });
     });
-    ipc.on(PET_IPC.hover, (_e, on: unknown) => this.window?.setIgnoreMouseEvents(on !== true, { forward: true }));
+    ipc.on(PET_IPC.hover, (_e, on: unknown) => this.window?.setIgnoreMouseEvents(passesMouseThrough(on === true, this.grab !== null), { forward: true }));
     ipc.on(PET_IPC.click, () => (this.lastFromScreen && this.lastJob !== null && this.deps.openAsk !== undefined ? this.deps.openAsk(this.lastJob) : this.deps.openMain(this.lastJob)));
     ipc.on(PET_IPC.menu, () => this.popupMenu());
     ipc.on(PET_IPC.dragStart, () => this.startDrag());
@@ -134,6 +137,9 @@ export class DeskDelfi {
     if (this.window !== null && !this.window.isDestroyed()) return;
     const area = this.deps.area();
     this.pet = DeskPet.enter(area, SIZE, Date.now());
+    this.shownAt = Date.now();
+    this.pet = this.pet.say('안녕하세요! 델피예요.', this.shownAt, 3500);
+    this.introOver = false;
     const w = new BrowserWindow({
       ...SIZE,
       x: Math.round(this.pet.pos.x),
@@ -429,7 +435,13 @@ export class DeskDelfi {
   private push(force = false): void {
     const w = this.window;
     if (w === null || w.isDestroyed() || this.pet === null) return;
-    const view: PetView = { mode: this.pet.mode, facing: this.pet.facing, bubble: this.pet.bubble(Date.now()), thinking: this.thinking, mic: this.micState(), ...this.deps.look() };
+    const now = Date.now();
+    const chosen = this.deps.look();
+    if (!this.introOver && now - this.shownAt >= INTRO_MS) {
+      this.introOver = true;
+      if (handsOver(chosen)) this.pet = this.pet.say('델피랑 교대했어요! 이제 제가 곁에 있을게요.', now, 4000);
+    }
+    const view: PetView = { mode: this.pet.mode, facing: this.pet.facing, bubble: this.pet.bubble(now), thinking: this.thinking, mic: this.micState(), ...lookAt(chosen, this.shownAt, now) };
     const key = JSON.stringify(view);
     if (!force && key === this.lastView) return;
     this.lastView = key;

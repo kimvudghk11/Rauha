@@ -131,7 +131,7 @@ export const MAC_SWAP_SCRIPT = [
   'new="$(find "$mnt" -maxdepth 1 -name "*.app" | head -n 1)"',
   '[ -n "$new" ] || fail no-app "dmg 안에 앱이 없어요"',
   'rm -rf "$stage" "$old"',
-  'cp -R "$new" "$stage" >> "$log" 2>&1 || fail copy "새 앱을 복사하지 못했어요(디스크 공간이나 권한)"',
+  'n=0; until ditto "$new" "$stage" >> "$log" 2>&1; do n=$((n+1)); rm -rf "$stage"; [ "$n" -lt 3 ] || fail copy "새 앱을 복사하지 못했어요(디스크 공간이나 권한)"; say "복사 다시 시도 $n"; sleep 2; done',
   'if [ -d "$app" ]; then mv "$app" "$old" >> "$log" 2>&1 || fail swap "옛 앱을 치우지 못했어요(권한)"; fi',
   'mv "$stage" "$app" >> "$log" 2>&1 || { if [ -d "$old" ]; then mv "$old" "$app"; fi; fail swap "새 앱을 제자리에 두지 못했어요"; }',
   'rm -rf "$old"',

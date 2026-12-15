@@ -107,10 +107,14 @@ export function createInstaller(deps: InstallerDeps): Installer {
         let received = 0;
         const hash = createHash('sha256');
         const source = Readable.fromWeb(res.body as never, { signal: inner.signal } as never);
+        let told = -1;
         source.on('data', (chunk: Buffer) => {
           poke();
           received += chunk.length;
           hash.update(chunk);
+          const mark = total > 0 ? Math.floor((received / total) * 100) : Math.floor(received / (1024 * 1024));
+          if (mark === told) return;
+          told = mark;
           hooks.onProgress({ percent: total > 0 ? Math.min(100, (received / total) * 100) : null, received, total: total > 0 ? total : null });
         });
         try {

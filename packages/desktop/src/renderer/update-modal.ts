@@ -14,6 +14,7 @@ export function createUpdateModal(api: UpdateApi, copyDiagnostics: () => Promise
   let startedAt = 0;
   let lastPhase = 'idle';
   let hint = '';
+  let shape = '';
   let timer: ReturnType<typeof setInterval> | undefined;
 
   const onKey = (e: KeyboardEvent): void => {
@@ -44,6 +45,7 @@ export function createUpdateModal(api: UpdateApi, copyDiagnostics: () => Promise
     if (model === null) {
       veil?.remove();
       veil = null;
+      shape = '';
       window.removeEventListener('keydown', onKey, true);
       clearInterval(timer);
       timer = undefined;
@@ -55,6 +57,17 @@ export function createUpdateModal(api: UpdateApi, copyDiagnostics: () => Promise
       document.body.append(veil);
       window.addEventListener('keydown', onKey, true);
     }
+    const shapeKey = JSON.stringify([model.title, model.bar, model.reason, hint, model.actions]);
+    if (shapeKey === shape && veil.firstChild !== null) {
+      veil.querySelector('.headline')!.textContent = model.headline;
+      const fill = veil.querySelector<HTMLElement>('.progress > i');
+      if (fill !== null && model.percent !== null) {
+        fill.style.width = `${model.percent}%`;
+        fill.parentElement!.setAttribute('aria-valuenow', String(Math.round(model.percent)));
+      }
+      return;
+    }
+    shape = shapeKey;
     const box = el('div', 'dialog');
     box.style.width = '420px';
     box.setAttribute('role', 'dialog');

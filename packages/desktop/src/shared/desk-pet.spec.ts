@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DeskPet } from './desk-pet.js';
+import { DELFI_LOOK, DeskPet, handsOver, INTRO_MS, lookAt } from './desk-pet.js';
 
 const area = { x: 0, y: 0, width: 1920, height: 1040 };
 const size = { width: 200, height: 150 };
@@ -124,5 +124,23 @@ describe('바탕화면 델피', () => {
     const pet = DeskPet.enter(area, size, 0).within({ x: 0, y: 0, width: 800, height: 600 });
     expect(pet.pos.x + size.width).toBeLessThanOrEqual(800);
     expect(pet.pos.y + size.height).toBeLessThanOrEqual(600);
+  });
+});
+
+describe('바탕화면에 나올 때 델피가 먼저 나온다', () => {
+  const chosen = { characterSet: 'forest', role: 'backend' };
+
+  it('켠 직후에는 고른 캐릭터와 상관없이 카페 지배인 델피가 나온다', () => {
+    expect(lookAt(chosen, 1000, 1000)).toEqual(DELFI_LOOK);
+    expect(lookAt(chosen, 1000, 1000 + INTRO_MS - 1)).toEqual(DELFI_LOOK);
+  });
+
+  it('시간이 지나면 테마에서 고른 캐릭터로 바뀐다', () => {
+    expect(lookAt(chosen, 1000, 1000 + INTRO_MS)).toEqual(chosen);
+  });
+
+  it('고른 캐릭터가 델피면 바뀔 때 교대 인사를 하지 않는다', () => {
+    expect(handsOver(chosen)).toBe(true);
+    expect(handsOver(DELFI_LOOK)).toBe(false);
   });
 });
