@@ -58,6 +58,7 @@ function paintChat(v: QuickView): void {
     const choose = (id: string | null) => () => {
       popOpen = false;
       quick.session(id);
+      paint();
     };
     pop.append(btn('Main', c.session === null ? 'qc-opt on' : 'qc-opt', choose(null)));
     for (const s of c.sessions) {

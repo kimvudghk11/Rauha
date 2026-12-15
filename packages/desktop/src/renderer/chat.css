@@ -31,6 +31,7 @@
 .app[data-mode=agents] .chat.ag-collapsed .agents { display: none; }
 .app[data-mode=agents][data-tier=s] .chat:not(.ag-collapsed) { grid-template-columns: 160px minmax(0, 1fr); }
 .app[data-mode=agents] .mainp { border: none; border-radius: 0; }
+.app[data-mode=agents] .mainp .head-name { display: none; }
 .app[data-mode=agents][data-detail="1"] .detail { padding: var(--s2); }
 .ag-sec { padding: var(--s2) 8px 2px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .ag-sec[hidden] { display: none; }

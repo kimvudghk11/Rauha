@@ -49,9 +49,9 @@ describe('델피 우클릭 대화창에 보일 대화', () => {
     turn('d', '04', 'done', 'a', false, { result: 'Main 답장' }),
   ];
 
-  it('Main 은 태스크 안에서 이어 물은 것을 빼고 시간 순으로 보인다', () => {
+  it('Main 은 rauha 채팅 Main 처럼 태스크 안에서 이어 물은 것까지 모두 시간 순으로 보인다', () => {
     const chat = quickChat(jobs, null);
-    expect(chat.messages.map((m) => m.id)).toEqual(['a', 'b', 'd']);
+    expect(chat.messages.map((m) => m.id)).toEqual(['a', 'b', 'c', 'd']);
     expect(chat.messages[1]).toMatchObject({ me: '요청 b', reply: 'README 읽는 중', live: true });
     expect(chat.title).toBe('Main');
   });
@@ -94,6 +94,15 @@ describe('대화창 자리: 델피가 화면 어디 있느냐에 따라 위·아
   it('위아래 다 자리가 없으면 넓은 옆으로(오른쪽 끝이면 왼쪽, 왼쪽 끝이면 오른쪽)', () => {
     expect(placeQuick(pet(1300, 380), area, size)).toMatchObject({ side: 'left', x: 900 });
     expect(placeQuick(pet(10, 380), area, size)).toMatchObject({ side: 'right', x: 138 });
+  });
+
+  it('두 번째 모니터(왼쪽에 붙어 좌표가 음수)에서도 그 화면 안에 뜬다', () => {
+    const left = { x: -1280, y: 0, width: 1280, height: 800 };
+    const p = placeQuick({ x: -150, y: 650, width: 120, height: 140 }, left, size);
+    expect(p.side).toBe('above');
+    expect(p.x).toBeGreaterThanOrEqual(-1280);
+    expect(p.x + size.width).toBeLessThanOrEqual(0);
+    expect(p.y).toBeGreaterThanOrEqual(0);
   });
 
   it('화면 밖으로 나가지 않는다', () => {

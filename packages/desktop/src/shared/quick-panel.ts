@@ -116,12 +116,12 @@ const SESSIONS = 8;
 const isLive = (j: JobFacts): boolean => j.status === 'queued' || j.status === 'running' || j.status === 'waiting';
 const clip = (t: string, max: number): string => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
 
-/** 우클릭 대화창: Main(태스크 안에서 이어 물은 것 빼고) 또는 고른 세션의 최근 대화 */
+/** 우클릭 대화창: Main(rauha 채팅 Main 과 같이 모든 말) 또는 고른 세션의 최근 대화 */
 export function quickChat(jobs: readonly TurnFacts[], session: string | null): QuickChat {
   const byTime = [...jobs].sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
   const roots = byTime.filter((j) => j.thread === null);
   const picked = session !== null && roots.some((r) => r.id === session) ? session : null;
-  const turns = picked === null ? byTime.filter((j) => !j.inTask) : byTime.filter((j) => j.id === picked || (j.thread === picked && j.inTask));
+  const turns = picked === null ? byTime : byTime.filter((j) => j.id === picked || (j.thread === picked && j.inTask));
   const reply = (j: TurnFacts): string => clip((isLive(j) ? (j.lastLine ?? 'Working…') : j.status === 'stopped' ? (j.stopReason ?? 'Stopped') : (j.result ?? 'Done')).trim(), REPLY_MAX);
   return {
     session: picked,

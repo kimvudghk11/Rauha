@@ -1,6 +1,6 @@
 {
   "name": "@rauha/desktop",
-  "version": "0.3.29",
+  "version": "0.3.30",
   "private": true,
   "description": "rauha desktop: give work to Delfi and watch the team work side by side",
   "type": "module",
@@ -17,7 +17,7 @@
     "smoke:features": "node scripts/smoke-features.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.296",
+    "@anthropic-ai/claude-agent-sdk": "0.3.306",
     "@huggingface/transformers": "4.3.2",
     "@lydell/node-pty": "1.2.0-beta.18",
     "@playwright/mcp": "0.0.84"
