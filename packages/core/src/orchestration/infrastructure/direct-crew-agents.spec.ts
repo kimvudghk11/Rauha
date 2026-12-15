@@ -154,6 +154,16 @@ describe('팀원을 메인 채팅 Claude 의 서브에이전트로', () => {
     expect(agents['implementer']!.prompt).toContain('Create and change files with Write and Edit');
   });
 
+  it('팀원도 세션을 아낀다: 시험은 한 스크립트로·긴 줄 자르기·디스크 전체 검색 금지·claude -p 는 사용자 설정 없이·&& 뒤 파일 확인·일이 커지면 멈추고 보고(2026-12-15 실측: 도구 호출 약 30번·claude -p 약 12번)', () => {
+    const p = crewAgents([{ role: 'tester', setting }], () => prompt)['tester']!.prompt;
+    expect(p).toContain('one script');
+    expect(p).toContain('cut -c');
+    expect(p).toContain('mdfind');
+    expect(p).toContain('--strict-mcp-config');
+    expect(p).toMatch(/check that the file exists/);
+    expect(p).toMatch(/stop and report back/);
+  });
+
   it('테스트 팀원은 요청된 동작과 그 경계값만 몇 개 쓴다(실측: 쿠폰 기능에 테스트 46개, 혼자 한 Claude 는 6개)', () => {
     const agents = crewAgents([{ role: 'tester', setting }], () => prompt);
     expect(agents['tester']!.prompt).toContain('only the tests the task needs');

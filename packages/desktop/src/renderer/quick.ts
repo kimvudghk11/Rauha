@@ -18,9 +18,113 @@ const btn = (label: string, cls: string, go: () => void): HTMLButtonElement => {
 
 const PLACEHOLDER = { todo: 'New todo…  (Enter to add, Esc to close)', memo: 'Memo…  (Enter to save, Shift+Enter for a new line)' } as const;
 
+/** 우클릭 대화창: 할 일·메모 칩을 누르면 같은 입력칸이 그 일로 바뀐다 */
+let draft: 'chat' | 'todo' | 'memo' = 'chat';
+let popOpen = false;
+
+const DRAFT_HINT = { chat: '델피에게 말하기…', todo: '할 일 한 줄…  (Esc 로 대화로)', memo: '메모…  (Shift+Enter 줄바꿈)' } as const;
+
+function approvalCard(a: QuickView['approvals'][number]): HTMLElement {
+  const card = el('div', 'qc-ask');
+  const top = el('div', 'qc-ask-top');
+  top.append(el('span', undefined, '허락이 필요해요'), el('span', 'qc-who', a.who));
+  const btns = el('div', 'btns');
+  if (a.simple) btns.append(btn('Deny', 'btn sm', () => quick.answer(a.id, 'deny')), btn('Allow once', 'btn sm primary', () => quick.answer(a.id, 'once')));
+  else btns.append(btn('rauha 에서 답하기', 'btn sm primary', () => quick.openMain(null)));
+  card.append(top, el('div', 'qc-cmd', a.headline), btns);
+  return card;
+}
+
+function paintChat(v: QuickView): void {
+  const c = v.chat;
+  const head = el('div', 'qc-hd');
+  const who = el('div', 'qc-name');
+  const state = el('span', c.live > 0 ? 'qc-state on' : 'qc-state', c.live > 0 ? `일하는 중 ${c.live}` : '쉬는 중');
+  who.append(el('b', undefined, '델피'), state);
+  const pick = btn(`${c.title} ▾`, 'qc-session', () => {
+    popOpen = !popOpen;
+    paint();
+  });
+  pick.title = '세션 고르기';
+  const icon = (label: string, title: string, go: () => void): HTMLButtonElement => {
+    const b = btn(label, 'qc-icon', go);
+    b.title = title;
+    return b;
+  };
+  head.append(el('div', 'qc-avatar', '🍰'), who, el('span', 'qc-gap'), pick, icon('⤢', 'rauha 큰 창', () => quick.openMain(c.replyTo)), icon('⋯', '메뉴', () => quick.menu()), icon('✕', '닫기 (Esc)', () => quick.hide()));
+  const parts: HTMLElement[] = [head];
+  if (popOpen) {
+    const pop = el('div', 'qc-pop');
+    const choose = (id: string | null) => () => {
+      popOpen = false;
+      quick.session(id);
+    };
+    pop.append(btn('Main', c.session === null ? 'qc-opt on' : 'qc-opt', choose(null)));
+    for (const s of c.sessions) {
+      const o = btn('', c.session === s.id ? 'qc-opt on' : 'qc-opt', choose(s.id));
+      o.append(el('span', s.live ? 'qc-dot on' : 'qc-dot'), el('span', 'qc-opt-t', s.title));
+      pop.append(o);
+    }
+    parts.push(pop);
+  }
+  for (const a of v.approvals) parts.push(approvalCard(a));
+  const msgs = el('div', 'qc-msgs');
+  if (c.messages.length === 0) msgs.append(el('div', 'qc-empty', '델피에게 무엇이든 말해 보세요. 일은 팀에 맡기고, 여기서 계속 이어 갈 수 있어요.'));
+  for (const m of c.messages) {
+    const bub = el('div', 'qc-bub', m.reply);
+    if (m.live) {
+      bub.textContent = '';
+      const line = el('div', 'qc-task');
+      line.append(el('span', 'qc-spin'), el('span', undefined, m.reply));
+      bub.append(line);
+    } else if (m.stopped) bub.classList.add('stopped');
+    const ai = el('div', 'qc-ai');
+    ai.append(el('div', 'qc-avatar sm', '🍰'), bub);
+    msgs.append(el('div', 'qc-me', m.me), ai);
+  }
+  parts.push(msgs);
+  if (v.notice !== null) parts.push(el('div', 'quick-notice qc-notice', v.notice));
+  const chips = el('div', 'qc-chips');
+  const chip = (label: string, on: boolean, go: () => void) => btn(label, on ? 'qc-chip on' : 'qc-chip', go);
+  const toggle = (kind: 'todo' | 'memo') => () => {
+    draft = draft === kind ? 'chat' : kind;
+    paint();
+    input.focus();
+  };
+  chips.append(chip('＋ 할 일', draft === 'todo', toggle('todo')), chip('✎ 메모', draft === 'memo', toggle('memo')), chip('↗ 탭 · Docker', false, () => quick.menu()));
+  const box = el('div', 'qc-cmp');
+  input.placeholder = DRAFT_HINT[draft];
+  input.rows = draft === 'memo' ? 3 : 2;
+  const row = el('div', 'qc-row');
+  const target = draft === 'chat' ? (c.session === null ? '→ Main' : '→ 이 세션') : draft === 'todo' ? '→ 할 일' : '→ 메모';
+  row.append(el('span', 'qc-target', target), el('span', 'qc-gap'), el('span', 'qc-hint', 'Enter 보내기'), btn('↑', 'qc-send', send));
+  box.append(input, row);
+  parts.push(chips, box);
+  root.classList.add('chat');
+  root.replaceChildren(...parts);
+  msgs.scrollTop = msgs.scrollHeight;
+  requestAnimationFrame(() => quick.fit(root.offsetHeight + 24));
+}
+
+function send(): void {
+  const text = input.value.trim();
+  const v = view;
+  if (text === '' || v === null) return;
+  if (v.mode === 'chat') {
+    if (draft === 'chat') quick.say(text);
+    else quick.add(draft, text);
+    input.value = '';
+    draft = 'chat';
+    paint();
+  } else if (v.mode === 'home' && v.job !== null) quick.followUp(v.job.id, text);
+  else if (v.mode !== 'home') quick.add(v.mode, text);
+}
+
 function paint(): void {
   const v = view;
   if (v === null) return;
+  if (v.mode === 'chat') return paintChat(v);
+  root.classList.remove('chat');
   const parts: HTMLElement[] = [];
   if (v.mode === 'home') {
     if (v.approvals.length > 0) {
@@ -57,7 +161,11 @@ function paint(): void {
 }
 
 quick.onView((v) => {
-  const fresh = view === null || view.mode !== v.mode || (v.notice !== null && v.notice !== view.notice);
+  const fresh = view === null || view.mode !== v.mode || (v.mode !== 'chat' && v.notice !== null && v.notice !== view.notice);
+  if (view === null || view.mode !== v.mode) {
+    draft = 'chat';
+    popOpen = false;
+  }
   view = v;
   if (fresh) input.value = '';
   paint();
@@ -67,17 +175,16 @@ quick.onView((v) => {
 input.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     e.preventDefault();
-    quick.hide();
+    if (view?.mode === 'chat' && draft !== 'chat') {
+      draft = 'chat';
+      paint();
+    } else quick.hide();
     return;
   }
   if (!isEnterKey(e) || e.shiftKey) return;
   e.preventDefault();
-  const text = input.value.trim();
-  const v = view;
-  if (text === '' || v === null) return;
-  if (v.mode === 'home' && v.job !== null) quick.followUp(v.job.id, text);
-  else if (v.mode !== 'home') quick.add(v.mode, text);
+  send();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') quick.hide();
+  if (e.key === 'Escape' && e.target !== input) quick.hide();
 });

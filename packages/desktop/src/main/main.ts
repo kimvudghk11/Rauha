@@ -131,7 +131,7 @@ import { summarizeRequest } from '../shared/approval-summary.js';
 import { TodoStore } from './data/todo-store.js';
 import { MemoService } from './data/memo-service.js';
 import { QuickPanel } from './pet/quick-panel.js';
-import { isQuickChannel, QUICK_IPC, quickJob, type QuickMode, type QuickView } from '../shared/quick-panel.js';
+import { isQuickChannel, QUICK_IPC, quickChat, quickJob, type QuickMode, type QuickView } from '../shared/quick-panel.js';
 import { ACTION_LABEL, PET_TABS, petDockerMenu, type ContainerAction, type PetDocker } from '../shared/pet-tools.js';
 import type { DockerService } from './docker/docker-service.js';
 import type { JobView } from '../shared/ipc.js';
@@ -172,6 +172,7 @@ let deskDelfi: DeskDelfi | null = null;
 let askPanel: AskPanel | null = null;
 let quickPanel: QuickPanel | null = null;
 let quickMode: QuickMode = 'home';
+let quickSession: string | null = null;
 let quickNotice: string | null = null;
 let quickPending = 0;
 let followUpFn: ((parentId: unknown, raw: unknown, inTask: unknown) => JobView | null) | null = null;
@@ -2226,6 +2227,7 @@ function quickNow(): QuickView {
     notice: quickNotice,
     approvals: pending.map((v) => ({ id: v.id, who: v.roleName, headline: v.summary.headline, simple: v.ask === null })),
     job: quickJob(jobs, deskDelfi?.lastJobId ?? null),
+    chat: quickChat(jobs, quickSession),
   };
 }
 
@@ -2237,7 +2239,7 @@ function refreshQuick(): void {
   if (quickPanel?.visible === true) quickPanel.update(quickNow());
 }
 
-/** 홈(누름)은 허락 기다림이나 도는 일이 있을 때만 연다. 없으면 false(예전처럼 rauha 창) */
+/** 홈(누름)은 허락 기다림이나 도는 일이 있을 때만 연다. 없으면 false(예전처럼 rauha 창). 대화창(우클릭)·할 일·메모는 늘 연다 */
 function openQuick(mode: QuickMode, anchor: { x: number; y: number; width: number; height: number }): boolean {
   quickMode = mode;
   quickNotice = null;
@@ -2270,6 +2272,21 @@ function registerQuickIpc(): void {
     showFromTray(typeof jobId === 'string' ? { job: jobId } : null);
   });
   ipcMain.on(QUICK_IPC.hide, () => quickPanel?.hide());
+  ipcMain.on(QUICK_IPC.say, (_e, text: unknown) => {
+    if (typeof text !== 'string' || text.trim() === '') return;
+    const to = quickNow().chat.replyTo;
+    const sent = to === null ? submitJob(text) : followUpFn?.(to, text, true);
+    if (sent == null) quickSay('보내지 못했어요. rauha 에서 폴더를 먼저 골라 주세요.');
+  });
+  ipcMain.on(QUICK_IPC.session, (_e, id: unknown) => {
+    quickSession = typeof id === 'string' ? id : null;
+    quickNotice = null;
+    quickPanel?.update(quickNow());
+  });
+  ipcMain.on(QUICK_IPC.menu, () => {
+    quickPanel?.hide();
+    void deskDelfi?.showMenu();
+  });
   ipcMain.on(QUICK_IPC.fit, (_e, h: unknown) => quickPanel?.fit(Number(h)));
 }
 

@@ -126,7 +126,9 @@ export class DeskDelfi {
       if (this.lastFromScreen && this.lastJob !== null && this.deps.openAsk !== undefined) this.deps.openAsk(this.lastJob);
       else this.deps.openMain(this.lastJob);
     });
-    ipc.on(PET_IPC.menu, () => void this.popupMenu());
+    ipc.on(PET_IPC.menu, () => {
+      if (!this.quick('chat')) void this.showMenu();
+    });
     ipc.on(PET_IPC.dragStart, () => this.startDrag());
     ipc.on(PET_IPC.dragEnd, () => this.endDrag());
     ipc.on(PET_IPC.micFailed, (_e, reason: unknown) => {
@@ -422,7 +424,8 @@ export class DeskDelfi {
     return this.deps.openQuick(mode, w.getBounds());
   }
 
-  private async popupMenu(): Promise<void> {
+  /** 예전 우클릭 메뉴: 이제 대화창 ⋯ 에서 연다 */
+  async showMenu(): Promise<void> {
     const tools = await (this.deps.toolItems?.() ?? Promise.resolve([])).catch(() => []);
     const w = this.window;
     if (w === null || w.isDestroyed()) return;
