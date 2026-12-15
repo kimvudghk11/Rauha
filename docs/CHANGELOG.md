@@ -1,5 +1,13 @@
 # 변경 이력
 
+## 2026-12-15 프롬프트 감량 2차(v0.3.26)
+
+- CLAUDE.md(사용자 ~/.claude/CLAUDE.md + @import, 회사 폴더에서 약 11KB)는 코드를 쓰거나 검사하는 팀원(implementer·tester·debugger·reviewer·securitychecker)에게만. surveyor·writer·designer 는 지배인이 넘긴 일만 해서 뺌 → 그 셋을 부를 때마다 약 11KB(약 3천 토큰) 덜 씀. 빠지는 보안 규칙 대신 모든 팀원 공통 지침에 "비밀값(.env 값·키·자격 증명)을 읽거나 출력하지 않는다" 한 줄.
+- tester 기본 effort high → medium(정해 준 동작을 테스트로 쓰는 일이라 깊은 생각이 덜 필요). 사용자가 팀 설정에서 바꾼 값은 그대로.
+- 사용자 룰·취향·rauha 기억 블록 머리말을 짧게(뜻 그대로).
+- 시험: direct-crew-agents.spec 1개 추가, role-settings.dto.spec 기대값 2개 medium 으로. yarn test 6609개 통과.
+- 사용자 데이터라 안 건드린 것: rauha 기억에 Claude Code MEMORY.md 를 통째로 복사한 메모(약 5KB)가 있어 매 턴 지배인에게 붙는다.
+
 ## 2026-12-15 프롬프트 감량 1차(v0.3.25)
 
 - 실측(바이트): 지배인 지침 direct.md 4529 → 3155, 팀 안내 crewBrief(팀원 8명) 3521 → 2492, 팀원 공통 지침 AS_SUBAGENT 약 1150 → 1010. 지배인이 매 턴 받는 rauha 글이 약 8.0KB → 5.6KB(−30%, 약 600 토큰).

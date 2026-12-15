@@ -11,9 +11,12 @@ const section = (text: string, tag: string): string => {
   return m === null ? '' : m[1]!.trim();
 };
 
-const AS_SUBAGENT = `The lead Claude in the user's session (rauha) handed you this task. Work only on what it asks, inside the current working directory, and check the real state yourself (open files, run commands) instead of guessing.
+const AS_SUBAGENT = `The lead Claude in the user's session (rauha) handed you this task. Work only on what it asks, inside the current working directory, and check the real state yourself (open files, run commands) instead of guessing. Never read or print secret values (.env values, keys, credentials).
 Keep the session small: Create and change files with Write and Edit, never through a shell heredoc. Make independent tool calls in one turn; run related checks in one script; pipe test output through \`tail\` and cut long lines with \`| cut -c1-300\`; after \`&&\` check that the file exists. Never search the whole disk (\`find /\`): use \`mdfind\` or the project. Run \`claude -p\` only with \`--strict-mcp-config\`. If the task grows past what was asked, stop and report back.
 When done, reply in plain text (not JSON). It may be shown to the user as it is, so write for the user, in the user's language (usually Korean), in Markdown: the result first, then only the evidence needed (file:line, command output) and the files you changed. Keep it short.`;
+
+/** CLAUDE.md(사용자 룰 전체)를 받는 팀원: 코드를 쓰거나 검사하는 역할만. 조사·문서·설계는 지배인이 넘긴 일만 해서 빼도 된다 */
+const CLAUDE_MD_MEMBERS: ReadonlySet<MemberRole> = new Set(['implementer', 'tester', 'debugger', 'reviewer', 'securitychecker']);
 
 /** <rules> 전체가 rauha 팀 흐름(잠긴 테스트·작업 지시서·결과 칸)에 묶여 있어 서브에이전트에게 맞지 않는 역할 */
 const FLOW_BOUND_RULES: ReadonlySet<MemberRole> = new Set(['implementer', 'reviewer']);
@@ -50,10 +53,10 @@ const TESTER_AS_SUBAGENT = `Write only the tests the task needs: each requested 
 /**
  * 팀원 프롬프트는 rauha 팀 흐름(잠긴 테스트·구조화 출력)에 맞춰 있어서, 역할·전문성·규칙만 가져오고
  * 서브에이전트로 일하는 법과 사용자가 그 팀원에게 더한 지시를 붙인다.
- * withUserRules: 사용자 룰(~/.claude/CLAUDE.md·@import, 항상 룰, 취향). 코드를 실제로 쓰는 건 팀원이라 팀원도 따라야 한다.
+ * withUserRules: 사용자 룰(항상 룰, 취향, withClaudeMd 면 ~/.claude/CLAUDE.md·@import 까지). 코드를 실제로 쓰는 건 팀원이라 팀원도 따라야 한다.
  * workspaceTools: 지배인 세션에 붙은 도구 묶음. 그중 rauha 작업 공간 읽기 도구를 팀원도 쓴다.
  */
-export function crewAgents(crew: readonly CrewCall[], promptOf: (role: MemberRole) => string, withUserRules: (prompt: string) => string = (p) => p, workspaceTools: readonly string[] = []): Record<string, AgentDefinition> {
+export function crewAgents(crew: readonly CrewCall[], promptOf: (role: MemberRole) => string, withUserRules: (prompt: string, withClaudeMd: boolean) => string = (p) => p, workspaceTools: readonly string[] = []): Record<string, AgentDefinition> {
   const agents: Record<string, AgentDefinition> = {};
   for (const { role, setting } of crew) {
     const mate = DirectCrew.mates.find((m) => m.role === role);
@@ -67,7 +70,7 @@ export function crewAgents(crew: readonly CrewCall[], promptOf: (role: MemberRol
     const parts = [SUBAGENT_ROLE[role] ?? section(text, 'role'), section(text, 'expertise'), rules === '' ? '' : `<rules>\n${rules}\n</rules>`, AS_SUBAGENT, ...writer].filter((p) => p !== '');
     const extra = setting.extraInstruction?.trim() ?? '';
     if (extra !== '') parts.push(`<user-team-instruction>\n사용자가 이 팀원에게 더한 지시입니다.\n${extra}\n</user-team-instruction>`);
-    agents[role] = { description: mate.description, prompt: withUserRules(parts.join('\n\n')), model: MODEL_ID[setting.tier], effort: setting.effort, tools: [...setting.tools, ...rauhaReads], maxTurns: setting.maxTurns, background: false };
+    agents[role] = { description: mate.description, prompt: withUserRules(parts.join('\n\n'), CLAUDE_MD_MEMBERS.has(role)), model: MODEL_ID[setting.tier], effort: setting.effort, tools: [...setting.tools, ...rauhaReads], maxTurns: setting.maxTurns, background: false };
   }
   return agents;
 }

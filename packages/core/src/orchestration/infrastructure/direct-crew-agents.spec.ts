@@ -5,6 +5,14 @@ const setting = { tier: 'opus' as const, effort: 'high' as const, maxTurns: 40, 
 const prompt = '<role>\nYou are the tester.\n</role>\n\n<expertise>\nSenior QA.\n</expertise>\n\n<steps>\n1. Read <files>.\n</steps>\n\n<output>json</output>';
 
 describe('팀원을 메인 채팅 Claude 의 서브에이전트로', () => {
+  it('CLAUDE.md 는 코드를 쓰거나 검사하는 팀원에게만 붙인다(조사·문서·설계 팀원은 빼서 부를 때마다 11KB 를 아낀다). 비밀값 금지는 모두에게', () => {
+    const all = ['surveyor', 'writer', 'designer', 'implementer', 'tester', 'debugger', 'reviewer', 'securitychecker'].map((role) => ({ role: role as never, setting }));
+    const agents = crewAgents(all, () => prompt, (p, md) => (md ? `${p}\n<claude-md/>` : p));
+    const withMd = Object.entries(agents).filter(([, a]) => a.prompt.includes('<claude-md/>')).map(([r]) => r);
+    expect(withMd.sort()).toEqual(['debugger', 'implementer', 'reviewer', 'securitychecker', 'tester']);
+    for (const a of Object.values(agents)) expect(a.prompt).toContain('Never read or print secret values');
+  });
+
   it('팀 설정의 모델·도구·턴 한도로 서브에이전트를 만든다', () => {
     const agents = crewAgents([{ role: 'tester', setting }], () => prompt);
     expect(Object.keys(agents)).toEqual(['tester']);

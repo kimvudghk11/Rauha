@@ -388,9 +388,9 @@ export class AgentSdkTeamMember implements TeamMemberPort {
     return withUserNotes(system, this.options.alwaysRules?.() ?? '', this.options.styleNotes?.() ?? '', { claudeMd: this.options.claudeMd?.() ?? '', memory: this.options.memoryNotes?.() ?? '' });
   }
 
-  /** 팀원(서브에이전트)용: 사용자 룰·취향·CLAUDE.md 만(rauha 기억은 빼서 팀원마다 다시 읽히지 않게) */
-  private withCrewRules(system: string): string {
-    return withUserNotes(system, this.options.alwaysRules?.() ?? '', this.options.styleNotes?.() ?? '', { claudeMd: this.options.claudeMd?.() ?? '' });
+  /** 팀원(서브에이전트)용: 사용자 룰·취향, withClaudeMd 면 CLAUDE.md 까지(rauha 기억은 빼서 팀원마다 다시 읽히지 않게) */
+  private withCrewRules(system: string, withClaudeMd: boolean): string {
+    return withUserNotes(system, this.options.alwaysRules?.() ?? '', this.options.styleNotes?.() ?? '', withClaudeMd ? { claudeMd: this.options.claudeMd?.() ?? '' } : {});
   }
 
   private sdkOptions(call: PreparedCall & Pick<MemberCall, 'additionalDirectories' | 'kits' | 'crew'>, session: Session, db: LinkedDatabase | null = null): Options {
@@ -405,7 +405,7 @@ export class AgentSdkTeamMember implements TeamMemberPort {
     // 메인 채팅 Claude 는 사용자가 꾸린 팀원을 서브에이전트로 부를 수 있다(일이 크면 넘긴다)
     // 팀원에게는 rauha 기억을 붙이지 않는다(팀원마다 매 턴 다시 읽혀 세션을 쓴다). 사용자 룰·취향·CLAUDE.md 는 코드를 쓰는 팀원도 따라야 해서 둔다.
     // rauha 작업 공간 읽기 도구도 넘긴다: 없으면 팀원이 git·md 를 하나씩 뒤졌다
-    const agents = crewAgents(call.crew ?? [], (role) => this.options.prompts.system(role, []), (prompt) => this.withCrewRules(prompt), kits.tools);
+    const agents = crewAgents(call.crew ?? [], (role) => this.options.prompts.system(role, []), (prompt, md) => this.withCrewRules(prompt, md), kits.tools);
     const crew = Object.keys(agents);
     const brief = crewBrief(crew);
     const withCrew = (text: string): string => (brief === '' ? text : `${text}\n\n${brief}`);
@@ -451,11 +451,11 @@ export class AgentSdkTeamMember implements TeamMemberPort {
 export function withUserNotes(system: string, rules: string, style: string, more: { readonly claudeMd?: string; readonly memory?: string } = {}): string {
   const parts = [system];
   const claudeMd = more.claudeMd?.trim() ?? '';
-  if (claudeMd !== '') parts.push(`<claude-md>\n사용자가 Claude Code 에 걸어 둔 지시(~/.claude/CLAUDE.md 와 그 @import)입니다. Claude Code 에서처럼 그대로 따르세요.\n${claudeMd}\n</claude-md>`);
-  if (rules !== '') parts.push(`<user-rules>\n사용자가 항상 지키라고 정한 규칙입니다.\n${rules}\n</user-rules>`);
-  if (style !== '') parts.push(`<user-style>\n사용자가 답변과 작업 방식에 대해 직접 말한 취향입니다. 결과와 보고를 이 취향에 맞추세요. 규칙·권한·사실 확인보다 앞서지는 않습니다.\n${style}\n</user-style>`);
+  if (claudeMd !== '') parts.push(`<claude-md>\n사용자의 ~/.claude/CLAUDE.md(와 @import). 그대로 따르세요.\n${claudeMd}\n</claude-md>`);
+  if (rules !== '') parts.push(`<user-rules>\n사용자가 정한 규칙.\n${rules}\n</user-rules>`);
+  if (style !== '') parts.push(`<user-style>\n사용자 취향. 결과·보고를 맞추되 규칙·권한·사실 확인보다 앞서지는 않습니다.\n${style}\n</user-style>`);
   const memory = more.memory?.trim() ?? '';
-  if (memory !== '') parts.push(`<rauha-memory>\n사용자가 rauha 에 저장해 둔 기억입니다(rauha 데이터 폴더). 다시 읽지 않아도 됩니다. 지금 상태와 다를 수 있으니 바뀌었을 만한 사실은 확인하세요.\n${memory}\n</rauha-memory>`);
+  if (memory !== '') parts.push(`<rauha-memory>\nrauha 에 저장한 기억(다시 읽지 않아도 됨). 바뀌었을 만한 사실은 확인하세요.\n${memory}\n</rauha-memory>`);
   return parts.join('\n\n');
 }
 
