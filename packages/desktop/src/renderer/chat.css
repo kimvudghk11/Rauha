@@ -24,22 +24,29 @@
 .app[data-detail="1"][data-mode=side] .rooms, .app[data-detail="1"][data-mode=rows] .rooms { display: none; }
 .app[data-tier=s], .app[data-tier=xs] { grid-template-columns: 44px minmax(0, 1fr); }
 
-/* ── 에이전트 창(C): 위쪽 바(지금 대화 ▾ · 세션 · 새 대화)와 그 아래 Main 또는 고른 태스크의 대화. 목록은 바에서 펼친다. 팀 방·띠는 숨긴다 ── */
+/* ── 에이전트 창(C): 왼쪽에 위아래로 긴 세션 목록, 오른쪽 위 바(지금 대화 · 목록 접기 · 새 대화)와 그 아래 Main 또는 고른 태스크의 대화. 팀 방·띠는 숨긴다 ── */
 .agents { display: none; }
-.app[data-mode=agents] .chat { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "agents" "main"; }
-.app[data-mode=agents][data-detail="1"] .chat { grid-template-areas: "agents" "detail"; }
+.app[data-mode=agents] .chat { gap: 0; padding: 0; margin: var(--page-pad); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; background: var(--bg); grid-template-columns: minmax(180px, 2fr) minmax(0, 8fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "agents bar" "agents main"; }
+.app[data-mode=agents] .chat.ag-collapsed { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; }
+.app[data-mode=agents] .chat.ag-collapsed .agents { display: none; }
+.app[data-mode=agents][data-tier=s] .chat:not(.ag-collapsed) { grid-template-columns: 160px minmax(0, 1fr); }
+.app[data-mode=agents] .mainp { border: none; border-radius: 0; }
+.app[data-mode=agents][data-detail="1"] .detail { padding: var(--s2); }
+.ag-sec { padding: var(--s2) 8px 2px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.ag-sec[hidden] { display: none; }
+.app[data-mode=agents][data-detail="1"] .chat { grid-template-areas: "agents bar" "agents detail"; }
 .app[data-mode=agents] :is(.rooms, .strip, .split-grip) { display: none !important; }
 .app[data-mode=agents][data-detail="1"] .mainp { display: none; }
 .app[data-mode=agents][data-detail="1"] .detail { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(220px, 1fr); grid-template-rows: minmax(0, 1fr); }
 .app[data-mode=agents][data-tier=s][data-detail="1"] .detail { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-.app[data-mode=agents] .agents { grid-area: agents; display: block; position: relative; min-width: 0; z-index: 5; }
-.ag-head { display: flex; align-items: center; gap: var(--s1); padding: 4px var(--s2); background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md); min-width: 0; }
+.app[data-mode=agents] .agents { grid-area: agents; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto; padding: var(--s2); background: var(--card); border: none; border-right: 1px solid var(--border); border-radius: 0; }
+.ag-head { display: none; }
+.app[data-mode=agents] .ag-head { grid-area: bar; display: flex; align-items: center; gap: var(--s1); padding: 4px var(--s2); background: var(--bg); border: none; border-bottom: 1px solid var(--border); border-radius: 0; min-width: 0; }
 .ag-current { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 70%; padding: 4px 8px; border: none; border-radius: var(--r-sm); background: none; color: var(--bright); font: inherit; font-weight: 600; cursor: pointer; }
 .ag-current:hover { background: var(--row-hover); }
 .ag-current .ag-title { font-size: var(--fs-md); }
 .ag-caret { color: var(--muted); font-size: var(--fs-xs); }
-.ag-pop { position: absolute; top: calc(100% + 4px); left: 0; width: min(420px, 100%); max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: var(--s2); background: var(--card); border: 1px solid var(--border2); border-radius: var(--r-md); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
-.ag-pop[hidden] { display: none; }
+.ag-pop { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cx-gap { flex: 1; }
 .ag-head > b { color: var(--bright); font-size: var(--fs-md); font-weight: 600; }
 .ag-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
