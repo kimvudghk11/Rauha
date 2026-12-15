@@ -1,5 +1,13 @@
 # 변경 이력
 
+## 2026-12-15 프롬프트 감량 3차(v0.3.27)
+
+- 팀원 역할 글의 "Use this depth to see further, never to guess…" 줄(역할마다 약 220B)을 빼고 공통 지침(AS_SUBAGENT)에 "Rest every claim on what you read or ran; the project's own conventions win over your preferences." 한 번만.
+- surveyor 서브에이전트 역할 글: 팀 흐름용("영역 노트를 써서 저장")이 그대로 붙어 지배인 질문과 안 맞았다 → "지배인 질문에 file:line 사실 목록으로 답한다" 짧은 글로(SUBAGENT_ROLE).
+- 실측(팀원 프롬프트, 바이트): surveyor 2118→1833, implementer 2369→2201, tester 2866→2698, reviewer 2290→2122, debugger 2307→2139, designer 2719→2551, writer 3678→3510, securitychecker 2312→2144(오늘 처음 대비).
+- 사용자 데이터 정리(사용자 요청): rauha 기억에서 Claude Code MEMORY.md 를 복사해 둔 메모(약 5KB, 매 턴 지배인에게 붙던 것)를 지움. 백업은 로컬 임시 폴더. 켜져 있는 앱은 기억을 메모리에 들고 있어서 다시 켤 때 적용.
+- 시험: direct-crew-agents.spec 2개 추가. yarn test 6611개 통과.
+
 ## 2026-12-15 프롬프트 감량 2차(v0.3.26)
 
 - CLAUDE.md(사용자 ~/.claude/CLAUDE.md + @import, 회사 폴더에서 약 11KB)는 코드를 쓰거나 검사하는 팀원(implementer·tester·debugger·reviewer·securitychecker)에게만. surveyor·writer·designer 는 지배인이 넘긴 일만 해서 뺌 → 그 셋을 부를 때마다 약 11KB(약 3천 토큰) 덜 씀. 빠지는 보안 규칙 대신 모든 팀원 공통 지침에 "비밀값(.env 값·키·자격 증명)을 읽거나 출력하지 않는다" 한 줄.

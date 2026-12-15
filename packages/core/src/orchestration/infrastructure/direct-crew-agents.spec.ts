@@ -13,6 +13,20 @@ describe('팀원을 메인 채팅 Claude 의 서브에이전트로', () => {
     for (const a of Object.values(agents)) expect(a.prompt).toContain('Never read or print secret values');
   });
 
+  it('역할마다 반복되던 "Use this depth…" 줄은 빼고 공통 지침에 한 번만 둔다', () => {
+    const withDepth = prompt.replace('Senior QA.', 'Senior QA.\nUse this depth to see further, never to guess: every claim still rests on what you read.');
+    const p = crewAgents([{ role: 'reviewer', setting }], () => withDepth)['reviewer']!.prompt;
+    expect(p).toContain('Senior QA.');
+    expect(p).not.toContain('Use this depth');
+    expect(p).toContain("the project's own conventions win over your preferences");
+  });
+
+  it('surveyor 는 팀 흐름의 "영역 노트" 대신 지배인이 넘긴 질문에 사실 목록으로 답하는 역할 글을 받는다', () => {
+    const p = crewAgents([{ role: 'surveyor', setting }], () => '<role>\nYou write short notes about parts ("areas") of one repository.\n</role>')['surveyor']!.prompt;
+    expect(p).toContain('You are the surveyor');
+    expect(p).not.toContain('areas');
+  });
+
   it('팀 설정의 모델·도구·턴 한도로 서브에이전트를 만든다', () => {
     const agents = crewAgents([{ role: 'tester', setting }], () => prompt);
     expect(Object.keys(agents)).toEqual(['tester']);

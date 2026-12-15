@@ -6,12 +6,15 @@ import { MODEL_ID } from '../domain/team.js';
 import { WorkspaceToolAccess } from '../domain/workspace-tools.js';
 import { WORKSPACE_SERVER } from './workspace-mcp.js';
 
+/** 역할마다 반복되던 "Use this depth…" 줄(공통 지침에 한 번만 둔다) */
+const DEPTH_LINE = /^Use this depth to see further.*$/m;
+
 const section = (text: string, tag: string): string => {
   const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(text);
   return m === null ? '' : m[1]!.trim();
 };
 
-const AS_SUBAGENT = `The lead Claude in the user's session (rauha) handed you this task. Work only on what it asks, inside the current working directory, and check the real state yourself (open files, run commands) instead of guessing. Never read or print secret values (.env values, keys, credentials).
+const AS_SUBAGENT = `The lead Claude in the user's session (rauha) handed you this task. Work only on what it asks, inside the current working directory, and check the real state yourself (open files, run commands) instead of guessing. Rest every claim on what you read or ran; the project's own conventions win over your preferences. Never read or print secret values (.env values, keys, credentials).
 Keep the session small: Create and change files with Write and Edit, never through a shell heredoc. Make independent tool calls in one turn; run related checks in one script; pipe test output through \`tail\` and cut long lines with \`| cut -c1-300\`; after \`&&\` check that the file exists. Never search the whole disk (\`find /\`): use \`mdfind\` or the project. Run \`claude -p\` only with \`--strict-mcp-config\`. If the task grows past what was asked, stop and report back.
 When done, reply in plain text (not JSON). It may be shown to the user as it is, so write for the user, in the user's language (usually Korean), in Markdown: the result first, then only the evidence needed (file:line, command output) and the files you changed. Keep it short.`;
 
@@ -43,6 +46,7 @@ Long files are read only in part. To change an existing file use Edit; never rew
  * 서브에이전트에게는 그런 것이 없어서 없는 잠긴 테스트·지시서를 찾게 만들므로 넘겨받은 일을 하는 역할 글로 바꾼다.
  */
 const SUBAGENT_ROLE: Partial<Record<MemberRole, string>> = {
+  surveyor: `You are the surveyor. You read code to answer the lead's questions about how something works across files or repositories, and you never change files. Answer with a compact list of facts, each with file:line, no file dumps.`,
   implementer: `You are the implementer. You write or change production code for the task the lead hands you: the smallest change that does what was asked and fits the project's existing architecture. The user will read your change afterwards and must be able to explain it to a colleague, so a clear, conventional change beats a clever one.`,
   tester: `You are the tester. You write or fix automated tests that pin down the behaviour the lead describes, run them and report the result. Assert what the user asked for, not whatever the current code happens to do; a test that fails for the right reason is a finding to report, not something to bend.`,
 };
@@ -67,7 +71,7 @@ export function crewAgents(crew: readonly CrewCall[], promptOf: (role: MemberRol
     const text = promptOf(role);
     const rules = FLOW_BOUND_RULES.has(role) ? '' : subagentRules(section(text, 'rules'));
     const writer = role === 'writer' ? [rauhaReads.length > 0 ? WRITER_GATHER : '', WRITER_AS_SUBAGENT] : role === 'tester' ? [TESTER_AS_SUBAGENT] : [];
-    const parts = [SUBAGENT_ROLE[role] ?? section(text, 'role'), section(text, 'expertise'), rules === '' ? '' : `<rules>\n${rules}\n</rules>`, AS_SUBAGENT, ...writer].filter((p) => p !== '');
+    const parts = [SUBAGENT_ROLE[role] ?? section(text, 'role'), section(text, 'expertise').replace(DEPTH_LINE, '').trim(), rules === '' ? '' : `<rules>\n${rules}\n</rules>`, AS_SUBAGENT, ...writer].filter((p) => p !== '');
     const extra = setting.extraInstruction?.trim() ?? '';
     if (extra !== '') parts.push(`<user-team-instruction>\n사용자가 이 팀원에게 더한 지시입니다.\n${extra}\n</user-team-instruction>`);
     agents[role] = { description: mate.description, prompt: withUserRules(parts.join('\n\n'), CLAUDE_MD_MEMBERS.has(role)), model: MODEL_ID[setting.tier], effort: setting.effort, tools: [...setting.tools, ...rauhaReads], maxTurns: setting.maxTurns, background: false };
