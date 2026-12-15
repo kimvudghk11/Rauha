@@ -10,7 +10,7 @@ import type { Settings } from './settings.js';
 import type { Effort, MemberDefaults, MemberSetting, Tier, TeamSettingsJson } from './team-settings.js';
 import type { CommandBookJson } from './command-dto.js';
 import type { UpdateView } from './update-record.js';
-import type { RecordsApi, TodoApi } from './data-api.js';
+import type { MemoApi, RecordsApi, TodoApi } from './data-api.js';
 import type { ClaudeHistoryApi } from './claude-history-ipc.js';
 import type { ExternalAiApi } from './external-ai-ipc.js';
 import type { MyWorkApi } from './my-work-ipc.js';
@@ -290,6 +290,7 @@ export interface RauhaApi {
   removeTerminalRauha(paths: readonly string[]): Promise<readonly string[]>;
   readonly update: UpdateApi;
   readonly todo: TodoApi;
+  readonly memo: MemoApi;
   /** rauha 노트(기억·항상 룰): 규칙 탭에서 보고 지운다 */
   readonly notebook: NotebookApi;
   readonly records: RecordsApi;

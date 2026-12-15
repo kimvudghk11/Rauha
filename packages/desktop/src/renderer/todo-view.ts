@@ -3,6 +3,8 @@ import { TODO_PRIORITIES, TodoList, type TodoFilter, type TodoPriority, type Tod
 import { el } from './dom.js';
 import { buildBoard } from './todo-board.js';
 import { buildDetail } from './todo-detail.js';
+import { buildMemo } from './memo-view.js';
+import type { MemoApi } from '../shared/data-api.js';
 import { NO_FILTER, PRIORITY_LABEL, button, select, type TodoCtx } from './todo-parts.js';
 import { buildTable } from './todo-table.js';
 
@@ -18,9 +20,10 @@ export interface TodoViewDeps {
   today(): string;
   /** 맡긴 작업을 채팅 탭에서 연다 */
   openJob(jobId: string): void;
+  readonly memo?: MemoApi;
 }
 
-type Mode = 'board' | 'list';
+type Mode = 'board' | 'list' | 'memo';
 
 const SORT_LABEL: Readonly<Record<TodoSort, string>> = { manual: 'Board order', priority: 'By priority', due: 'By due date', created: 'Newest' };
 const MODE_KEY = 'rauha.todo.mode';
@@ -31,7 +34,8 @@ let listening = false;
 
 function savedMode(): Mode {
   try {
-    return localStorage.getItem(MODE_KEY) === 'list' ? 'list' : 'board';
+    const m = localStorage.getItem(MODE_KEY);
+    return m === 'list' || m === 'memo' ? m : 'board';
   } catch {
     return 'board';
   }
@@ -84,6 +88,7 @@ export function buildTodo(deps: TodoViewDeps) {
   };
 
   const boardView = buildBoard(ctx);
+  const memoView = deps.memo === undefined ? null : buildMemo(deps.memo);
   const table = buildTable(ctx);
   const detail = buildDetail(ctx, (closedId) => {
     // 닫은 카드로 키보드 초점을 돌려준다(보드가 다시 그려져도 초점 카드는 기억된다)
@@ -145,7 +150,7 @@ export function buildTodo(deps: TodoViewDeps) {
 
   function renderMode(): void {
     modeSeg.replaceChildren();
-    for (const [m, label] of [['board', 'Board'], ['list', 'List']] as const) {
+    for (const [m, label] of [['board', 'Board'], ['list', 'List'], ...(deps.memo === undefined ? [] : [['memo', 'Memo'] as const])] as const) {
       const b = el('button', m === mode ? 'on' : undefined, label);
       b.type = 'button';
       b.addEventListener('click', () => setMode(m));
@@ -181,12 +186,19 @@ export function buildTodo(deps: TodoViewDeps) {
   function render(): void {
     renderMode();
     renderTools();
+    tools.hidden = mode === 'memo';
+    addButton.hidden = mode === 'memo';
     main.replaceChildren();
+    if (mode === 'memo' && memoView !== null) {
+      main.append(memoView.root);
+      memoView.render();
+      return;
+    }
     if (!loaded) {
       main.append(el('div', 'empty-state tempty', 'Loading…'));
       return;
     }
-    if (mode === 'board') {
+    if (mode !== 'list') {
       main.append(boardView.root);
       boardView.render();
     } else {

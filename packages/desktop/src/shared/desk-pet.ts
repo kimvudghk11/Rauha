@@ -175,3 +175,15 @@ function clampTo(area: PetArea, size: PetSize, p: PetPoint): PetPoint {
     y: Math.min(Math.max(p.y, area.y), area.y + Math.max(0, area.height - size.height)),
   };
 }
+
+export interface PetLook {
+  readonly characterSet: string;
+  readonly role: string;
+}
+
+export const DELFI_LOOK: PetLook = { characterSet: 'cafe', role: 'intake' };
+export const INTRO_MS = 6000;
+
+export const lookAt = (chosen: PetLook, shownAt: number, now: number): PetLook => (now - shownAt < INTRO_MS ? DELFI_LOOK : chosen);
+
+export const handsOver = (chosen: PetLook): boolean => chosen.characterSet !== DELFI_LOOK.characterSet || chosen.role !== DELFI_LOOK.role;

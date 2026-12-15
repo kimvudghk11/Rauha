@@ -74,3 +74,12 @@
 .todo .ttools > input.grow { flex: 1 1 200px; min-width: 160px; }
 .todo .tg { height: var(--h-md); }
 .dlabels > .tchips:empty { display: none; }
+
+.memo { display: flex; flex-direction: column; gap: var(--s2); max-width: 760px; }
+.memo-form { display: flex; flex-direction: column; gap: var(--s1); align-items: flex-end; }
+.memo-input { width: 100%; resize: vertical; font: inherit; }
+.memo-list { display: flex; flex-direction: column; gap: var(--s1); }
+.memo-card { border: 1px solid var(--border); border-radius: 8px; padding: var(--s2); display: flex; flex-direction: column; gap: var(--s1); }
+.memo-text { white-space: pre-wrap; word-break: break-word; }
+.memo-meta { display: flex; gap: var(--s1); align-items: center; justify-content: flex-end; }
+.memo-meta .hint { margin-right: auto; }

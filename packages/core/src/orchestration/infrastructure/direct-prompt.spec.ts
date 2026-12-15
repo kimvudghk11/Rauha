@@ -57,4 +57,15 @@ describe('메인 채팅(지배인) 프롬프트', () => {
     expect(direct).toContain('in one turn');
     expect(direct).toMatch(/tail/);
   });
+
+  it('문서 작업이 검증 작업으로 커지며 세션을 많이 쓴 일을 막는다(2026-12-15 실측: 도구 호출 약 30번·claude -p 시험 약 12번)', () => {
+    expect(direct).toContain('one script');
+    expect(direct).toContain('--strict-mcp-config');
+    expect(direct).toContain('mdfind');
+    expect(direct).not.toContain('find /');
+    expect(direct).toContain('cut -c');
+    expect(direct).toMatch(/tell the user it will cost more and ask/);
+    expect(direct).toMatch(/check that the file exists/);
+    expect(direct).toMatch(/hand the whole batch to one team member/);
+  });
 });

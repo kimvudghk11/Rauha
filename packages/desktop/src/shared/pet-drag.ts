@@ -4,3 +4,5 @@ import type { PetPoint } from './desk-pet.js';
 export const DRAG_START_PX = 4;
 
 export const isDragMove = (from: PetPoint, to: PetPoint): boolean => Math.hypot(to.x - from.x, to.y - from.y) >= DRAG_START_PX;
+
+export const passesMouseThrough = (overPet: boolean, held: boolean): boolean => !overPet && !held;

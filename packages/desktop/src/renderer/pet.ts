@@ -93,6 +93,11 @@ window.addEventListener('mousemove', (e) => {
     dragging = true;
     window.pet.dragStart();
   }
+  if (dragging && (e.buttons & 1) === 0) {
+    dragging = false;
+    press = null;
+    window.pet.dragEnd();
+  }
   if (dragging) return;
   const on = overDelfi(e.clientX, e.clientY);
   if (on === hovering) return;

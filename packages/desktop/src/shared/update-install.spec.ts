@@ -48,11 +48,17 @@ describe('업데이트 설치 계획', () => {
   it('맥 스크립트는 새 앱을 옆에 먼저 복사한 뒤 바꿔 끼우고, 그 뒤 격리 표시를 빼고 다시 연다', () => {
     expect(MAC_SWAP_SCRIPT).toContain('hdiutil attach');
     expect(MAC_SWAP_SCRIPT).toContain('hdiutil detach');
-    expect(MAC_SWAP_SCRIPT.indexOf('cp -R')).toBeLessThan(MAC_SWAP_SCRIPT.indexOf('mv "$app" "$old"'));
+    expect(MAC_SWAP_SCRIPT.indexOf('ditto')).toBeLessThan(MAC_SWAP_SCRIPT.indexOf('mv "$app" "$old"'));
     expect(MAC_SWAP_SCRIPT.indexOf('mv "$stage" "$app"')).toBeLessThan(MAC_SWAP_SCRIPT.indexOf('xattr -dr com.apple.quarantine'));
     expect(MAC_SWAP_SCRIPT.lastIndexOf('open "$app"')).toBeGreaterThan(MAC_SWAP_SCRIPT.indexOf('xattr'));
     // 바꿔 끼우다 실패하면 옛 앱을 되돌린다
     expect(MAC_SWAP_SCRIPT).toContain('mv "$old" "$app"');
+  });
+
+  it('맥 스크립트는 dmg에서 앱 복사가 실패하면 세 번까지 다시 해 본 뒤에야 copy 실패로 남긴다', () => {
+    expect(MAC_SWAP_SCRIPT).not.toContain('cp -R');
+    expect(MAC_SWAP_SCRIPT).toContain('until ditto "$new" "$stage"');
+    expect(MAC_SWAP_SCRIPT).toContain('[ "$n" -lt 3 ] || fail copy');
   });
 
   it('맥 스크립트는 모든 실패에 이유 코드를 결과 파일에 남기고 로그에 쓴다', () => {

@@ -69,9 +69,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .dot.stopped { background: var(--red); }
 @keyframes blink { 50% { opacity: .35; } }
 
-.composer { border-top: 1px solid var(--border); padding: var(--s3); }
-.composer textarea { width: 100%; min-height: 40px; max-height: 160px; resize: none; background: var(--input); border: 1px solid var(--accent); border-radius: var(--r-sm); padding: 9px 10px; color: var(--text); font: inherit; outline: none; }
+.composer { margin: var(--s2) var(--s3) var(--s3); padding: 8px 10px 6px; border: 1px solid var(--border2); border-radius: 12px; background: var(--input); }
+.composer:focus-within { border-color: var(--accent); }
+.composer textarea { width: 100%; min-height: 56px; max-height: 240px; resize: none; background: transparent; border: none; border-radius: 0; padding: 4px 2px; color: var(--text); font: inherit; outline: none; }
 .composer .hint { display: flex; gap: 10px; font-size: var(--fs-xs); color: var(--dim); margin-top: 6px; white-space: nowrap; overflow: hidden; }
+.cx-row { align-items: center; gap: 6px !important; }
+.cx-tool { width: 26px; height: 26px; border: none; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-size: var(--fs-md); cursor: pointer; }
+.cx-tool:hover { background: var(--row-hover); color: var(--bright); }
+.cx-chip { padding: 2px 8px; border-radius: var(--r-pill); border: 1px solid var(--border2); color: var(--muted); }
+.cx-send { width: 28px; height: 28px; border: none; border-radius: 8px; background: var(--accent); color: var(--bright); font-weight: 700; cursor: pointer; }
+.cx-send:hover { filter: brightness(1.1); }
 .kbd { font-family: var(--mono); font-size: var(--fs-xs); border: 1px solid var(--border2); border-bottom-width: 2px; border-radius: var(--r-sm); padding: 0 4px; color: var(--muted); }
 
 /* 곧 */

@@ -227,7 +227,7 @@ function show(id: TabId): void {
   else if (id === 'todo') {
     // 할 일도 한 번 만들어 두고 다시 열면 그 자리에서 다시 그린다
     const fresh = todoView === null;
-    todoView ??= buildTodo({ api: window.rauha.todo, repos: async () => (await window.rauha.listRepos()).filter((r) => r.kind === 'repo').map((r) => r.name), today: localToday, openJob: (jobId) => (show('chat'), chat.open(jobId)) });
+    todoView ??= buildTodo({ api: window.rauha.todo, repos: async () => (await window.rauha.listRepos()).filter((r) => r.kind === 'repo').map((r) => r.name), today: localToday, memo: window.rauha.memo, openJob: (jobId) => (show('chat'), chat.open(jobId)) });
     screen.replaceChildren(todoView.root);
     if (!fresh) todoView.refresh();
   }
