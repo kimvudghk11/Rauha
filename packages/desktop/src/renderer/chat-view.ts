@@ -977,42 +977,33 @@ export function buildChat(actions: ChatActions) {
   const agentRows = new Map<string, { row: HTMLButtonElement; dot: HTMLElement; title: HTMLElement; sub: HTMLElement; badge: HTMLElement }>();
   const agentHead = el('div', 'ag-head');
   const agentPop = el('div', 'ag-pop');
-  agentPop.hidden = true;
   const setPop = (on: boolean): void => {
-    agentPop.hidden = !on;
+    root.classList.toggle('ag-collapsed', !on);
     agentTitle.setAttribute('aria-expanded', String(on));
   };
+  const listShown = (): boolean => !root.classList.contains('ag-collapsed');
   const agentTitle = el('button', 'ag-current');
   agentTitle.type = 'button';
   agentTitle.setAttribute('aria-haspopup', 'listbox');
   const agentTitleText = el('span', 'ag-title', 'Main');
-  agentTitle.append(agentTitleText, el('span', 'ag-caret', '▾'));
-  agentTitle.addEventListener('click', () => setPop(agentPop.hidden));
+  agentTitle.append(agentTitleText);
+  agentTitle.addEventListener('click', () => setPop(!listShown()));
   const agentNeed = el('span', 'ag-badge');
   agentNeed.hidden = true;
   const historyBtn = el('button', 'btn sm ghost ag-history', '⟲');
-  historyBtn.title = 'Sessions';
+  historyBtn.title = 'Show or hide sessions';
   historyBtn.setAttribute('aria-label', 'Sessions');
-  historyBtn.addEventListener('click', () => setPop(agentPop.hidden));
+  historyBtn.addEventListener('click', () => setPop(!listShown()));
   const newAgent = el('button', 'btn sm ghost ag-new', '+');
   newAgent.title = 'New task in Main';
   newAgent.setAttribute('aria-label', 'New task in Main');
   newAgent.addEventListener('click', () => {
-    setPop(false);
     if (openId !== null) close();
     renderAgents();
     input.focus();
   });
   agentHead.append(agentTitle, agentNeed, el('span', 'cx-gap'), historyBtn, newAgent);
-  document.addEventListener('mousedown', (e) => {
-    if (!agentPop.hidden && e.target instanceof Node && !agents.contains(e.target)) setPop(false);
-  });
-  agents.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !agentPop.hidden) setPop(false);
-  });
-  agents.addEventListener('click', (e) => {
-    if (e.target instanceof Element && e.target.closest('.ag-row') !== null) setPop(false);
-  });
+
   const mainRow = el('button', 'ag-row ag-main');
   const mainFace = el('canvas', 'sp');
   paintOnce(mainFace, 'intake', 1);
@@ -1023,8 +1014,12 @@ export function buildChat(actions: ChatActions) {
     input.focus();
   });
   const agentList = el('div', 'ag-list');
-  agentPop.append(mainRow, agentList);
-  agents.append(agentHead, agentPop);
+  const pastList = el('div', 'ag-list');
+  const liveHead = el('div', 'ag-sec', 'Sessions');
+  const pastHead = el('div', 'ag-sec', 'Previous chats');
+  agentPop.append(mainRow, liveHead, agentList, pastHead, pastList);
+  agents.append(agentPop);
+  root.insertBefore(agentHead, mainPane);
 
   function renderAgents(): void {
     mainRow.classList.toggle('on', openId === null);
@@ -1041,7 +1036,16 @@ export function buildChat(actions: ChatActions) {
         agentRows.delete(id);
       }
     }
-    roots.forEach((first, i) => {
+    const isLive = (id: string): boolean => {
+      const st = (latestInTask(id) ?? jobs.get(id))?.status;
+      return st === 'queued' || st === 'running' || st === 'waiting';
+    };
+    const place = (list: HTMLElement, row: HTMLElement, i: number): void => {
+      if (list.children[i] !== row) list.insertBefore(row, list.children[i] ?? null);
+    };
+    let liveN = 0;
+    let pastN = 0;
+    roots.forEach((first) => {
       const last = latestInTask(first.id) ?? first;
       let r = agentRows.get(first.id);
       if (r === undefined) {
@@ -1066,9 +1070,13 @@ export function buildChat(actions: ChatActions) {
       r.sub.textContent = mine.length > 0 ? needLabel(mine) : last.status === 'queued' ? 'Queued' : last.status === 'running' ? `${step} · ${when}` : `${STATUS_LABEL[last.status]} · ${when}`;
       r.row.classList.toggle('on', openId === first.id);
       r.row.classList.toggle('need', mine.length > 0);
-      if (agentList.children[i] !== r.row) agentList.insertBefore(r.row, agentList.children[i] ?? null);
+      if (isLive(first.id)) place(agentList, r.row, liveN++);
+      else place(pastList, r.row, pastN++);
     });
-    while (agentList.children.length > roots.length) agentList.lastElementChild?.remove();
+    while (agentList.children.length > liveN) agentList.lastElementChild?.remove();
+    while (pastList.children.length > pastN) pastList.lastElementChild?.remove();
+    liveHead.hidden = liveN === 0;
+    pastHead.hidden = pastN === 0;
   }
 
   function renderStrip(visible: readonly JobView[]): void {
