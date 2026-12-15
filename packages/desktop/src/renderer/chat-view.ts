@@ -125,6 +125,7 @@ export function buildChat(actions: ChatActions) {
   let target: ChatTarget = 'team';
   const aiBar = actions.ai === undefined ? null : buildAiBar(actions.ai, (t) => {
     target = t;
+    targetChip.textContent = t === 'team' ? 'Claude team' : (providerOf(t)?.label ?? '');
     leadHint.textContent = t === 'team' ? leadHintText() : `Ask ${providerOf(t)?.label ?? ''}. One answer, read-only (it cannot change files).`;
     input.placeholder = t === 'team' ? 'Type a new task…  (@folder to pick a target, @file to attach one)' : `Ask ${providerOf(t)?.label ?? ''}…`;
   });
@@ -228,11 +229,48 @@ export function buildChat(actions: ChatActions) {
   const input = el('textarea');
   input.placeholder = 'Type a new task…  (@folder to pick a target, @file to attach one)';
   input.rows = 1;
-  const hint = el('div', 'hint');
-  hint.innerHTML = '<span><span class="kbd">Enter</span> Send</span><span class="more"><span class="kbd">Shift+Enter</span> New line</span><span class="more"><span class="kbd">@</span> Pick folder or file</span><span class="more">Paste or drop images (up to 3)</span>';
+  const tool = (label: string, title: string, go: () => void): HTMLButtonElement => {
+    const b = el('button', 'cx-tool', label);
+    b.type = 'button';
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.addEventListener('click', go);
+    return b;
+  };
+  const insert = (text: string): void => {
+    const at = input.selectionStart ?? input.value.length;
+    input.setRangeText(text, at, input.selectionEnd ?? at, 'end');
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+  };
+  const filePick = el('input');
+  filePick.type = 'file';
+  filePick.accept = 'image/png,image/jpeg,image/webp';
+  filePick.multiple = true;
+  filePick.hidden = true;
+  filePick.addEventListener('change', () => {
+    void addFiles([...(filePick.files ?? [])]);
+    filePick.value = '';
+  });
+  const targetChip = el('span', 'cx-chip', 'Claude team');
+  const sendBtn = el('button', 'cx-send', '↑');
+  sendBtn.type = 'button';
+  sendBtn.title = 'Send (Enter)';
+  sendBtn.setAttribute('aria-label', 'Send');
+  sendBtn.addEventListener('click', () => void send());
+  const hint = el('div', 'hint cx-row');
+  hint.append(
+    tool('+', 'Attach images (up to 3)', () => filePick.click()),
+    tool('/', 'Commands', () => (input.value.trim() === '' ? insert('/') : undefined)),
+    tool('@', 'Pick a folder or file', () => insert('@')),
+    targetChip,
+    el('span', 'cx-gap'),
+    el('span', 'more', 'Shift+Enter new line'),
+    sendBtn,
+  );
   const attachBar = el('div', 'attach-bar');
   attachBar.hidden = true;
-  composer.append(attachBar, input, hint);
+  composer.append(attachBar, input, hint, filePick);
   // 답을 기다리는 허락·질문 카드. 팀 상세를 열지 않아도 입력칸 바로 위에서 답할 수 있다(안 보여서 작업이 멈춘 듯 보이지 않게).
   const askTray = el('div', 'ask-tray');
   askTray.hidden = true;
@@ -938,14 +976,43 @@ export function buildChat(actions: ChatActions) {
    */
   const agentRows = new Map<string, { row: HTMLButtonElement; dot: HTMLElement; title: HTMLElement; sub: HTMLElement; badge: HTMLElement }>();
   const agentHead = el('div', 'ag-head');
-  const newAgent = el('button', 'btn sm ag-new', '+ New agent');
-  newAgent.title = 'Start a new task in Main';
+  const agentPop = el('div', 'ag-pop');
+  agentPop.hidden = true;
+  const setPop = (on: boolean): void => {
+    agentPop.hidden = !on;
+    agentTitle.setAttribute('aria-expanded', String(on));
+  };
+  const agentTitle = el('button', 'ag-current');
+  agentTitle.type = 'button';
+  agentTitle.setAttribute('aria-haspopup', 'listbox');
+  const agentTitleText = el('span', 'ag-title', 'Main');
+  agentTitle.append(agentTitleText, el('span', 'ag-caret', '▾'));
+  agentTitle.addEventListener('click', () => setPop(agentPop.hidden));
+  const agentNeed = el('span', 'ag-badge');
+  agentNeed.hidden = true;
+  const historyBtn = el('button', 'btn sm ghost ag-history', '⟲');
+  historyBtn.title = 'Sessions';
+  historyBtn.setAttribute('aria-label', 'Sessions');
+  historyBtn.addEventListener('click', () => setPop(agentPop.hidden));
+  const newAgent = el('button', 'btn sm ghost ag-new', '+');
+  newAgent.title = 'New task in Main';
+  newAgent.setAttribute('aria-label', 'New task in Main');
   newAgent.addEventListener('click', () => {
+    setPop(false);
     if (openId !== null) close();
     renderAgents();
     input.focus();
   });
-  agentHead.append(el('b', undefined, 'Agents'), newAgent);
+  agentHead.append(agentTitle, agentNeed, el('span', 'cx-gap'), historyBtn, newAgent);
+  document.addEventListener('mousedown', (e) => {
+    if (!agentPop.hidden && e.target instanceof Node && !agents.contains(e.target)) setPop(false);
+  });
+  agents.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !agentPop.hidden) setPop(false);
+  });
+  agents.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('.ag-row') !== null) setPop(false);
+  });
   const mainRow = el('button', 'ag-row ag-main');
   const mainFace = el('canvas', 'sp');
   paintOnce(mainFace, 'intake', 1);
@@ -956,10 +1023,16 @@ export function buildChat(actions: ChatActions) {
     input.focus();
   });
   const agentList = el('div', 'ag-list');
-  agents.append(agentHead, mainRow, agentList);
+  agentPop.append(mainRow, agentList);
+  agents.append(agentHead, agentPop);
 
   function renderAgents(): void {
     mainRow.classList.toggle('on', openId === null);
+    const current = openId === null ? null : jobs.get(rootIdOf(openId));
+    agentTitleText.textContent = current == null ? 'Main' : short(current.request, 60);
+    const needing = approvals.length;
+    agentNeed.textContent = needing > 0 ? `! ${needing}` : '';
+    agentNeed.hidden = needing === 0;
     const roots = [...jobs.values()].filter((j) => j.thread === null && !cleared.has(j.id)).sort((a, b) => (latestInTask(b.id)?.queuedAt ?? b.queuedAt).localeCompare(latestInTask(a.id)?.queuedAt ?? a.queuedAt));
     const keep = new Set(roots.map((j) => j.id));
     for (const [id, r] of [...agentRows]) {
