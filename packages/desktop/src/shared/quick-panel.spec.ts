@@ -116,11 +116,11 @@ describe('대화창 자리: 델피가 화면 어디 있느냐에 따라 위·아
 
 describe('대화창 프로필 그림', () => {
   it('고른 게 없으면 이 테마의 바탕화면 캐릭터, 그것도 없으면 지배인', () => {
-    expect(quickAvatar(null, 'cafe', 'tester')).toEqual({ kind: 'character', set: 'cafe', role: 'tester' });
-    expect(quickAvatar(null, 'cafe', undefined)).toEqual({ kind: 'character', set: 'cafe', role: 'intake' });
+    expect(quickAvatar(null, 'cafe', 'tester')).toEqual({ set: 'cafe', role: 'tester', image: null });
+    expect(quickAvatar(null, 'cafe', undefined)).toEqual({ set: 'cafe', role: 'intake', image: null });
   });
-  it('캐릭터를 고르면 그 캐릭터, 그림을 올렸으면 그 그림', () => {
-    expect(quickAvatar('writer', 'cafe', 'tester')).toEqual({ kind: 'character', set: 'cafe', role: 'writer' });
-    expect(quickAvatar('data:image/png;base64,AA==', 'cafe', 'tester')).toEqual({ kind: 'image', src: 'data:image/png;base64,AA==' });
+  it('캐릭터를 고르면 그 캐릭터(이름도 그 캐릭터), 그림을 올렸으면 그 그림에 이름은 바탕화면 캐릭터', () => {
+    expect(quickAvatar('writer', 'cafe', 'tester')).toEqual({ set: 'cafe', role: 'writer', image: null });
+    expect(quickAvatar('data:image/png;base64,AA==', 'cafe', 'tester')).toEqual({ set: 'cafe', role: 'tester', image: 'data:image/png;base64,AA==' });
   });
 });
