@@ -2320,6 +2320,27 @@ describe('ChatSession — 원문 그대로(라우터는 길잡이)', () => {
     expect(turn.kind === 'answer' && turn.answer).toBe('확인했어요.');
   });
 
+  it('메인 채팅은 대화가 8만 토큰 아래면 앞 세션을 이어 새 말만 보내고, 넘으면 앞 대화 요약을 들고 새로 연다', async () => {
+    const run = async (context: number) => {
+      const team = new FakeTeam({ direct: [() => ({ answer: '결제는 PaymentService 에서 처리해요.' })] });
+      team.sessions = 'on';
+      team.contextTokens = context;
+      const chat = direct(team);
+      await chat.handle('결제 흐름 알려줘');
+      await chat.handle('환불은?');
+      return team.calls.at(-1)!;
+    };
+    const small = await run(70_000);
+    expect(small.continueFrom).toBeDefined();
+    expect(small.message).not.toContain('<conversation>');
+    const big = await run(90_000);
+    expect(big.continueFrom).toBeUndefined();
+    expect(big.message).toContain('<conversation>');
+    expect(big.message).toContain('결제 흐름 알려줘');
+    expect(big.message).toContain('PaymentService');
+    expect(big.message.endsWith('환불은?')).toBe(true);
+  });
+
   it('팀원 보고를 그대로 답으로 썼으면 답한 사람을 그 팀원으로 알리고, 지배인이 답했으면 알리지 않는다', async () => {
     const byWriter = await direct(new FakeTeam({ direct: [() => ({ answer: '# 회고', by: 'writer' })] })).handle('이번 주 회고 글 써줘');
     expect(byWriter).toMatchObject({ kind: 'answer', answer: '# 회고', answeredBy: 'writer' });
