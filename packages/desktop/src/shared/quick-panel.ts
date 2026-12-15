@@ -48,12 +48,17 @@ export interface QuickView {
   readonly avatar: QuickAvatar;
 }
 
-export type QuickAvatar = { readonly kind: 'character'; readonly set: string; readonly role: string } | { readonly kind: 'image'; readonly src: string };
+/** 대화창 동그라미·이름: role 캐릭터의 이름을 쓰고, image 가 있으면 동그라미만 그 그림 */
+export interface QuickAvatar {
+  readonly set: string;
+  readonly role: string;
+  readonly image: string | null;
+}
 
-/** 대화창 동그라미: 올린 그림 > 고른 캐릭터 > 이 테마의 바탕화면 캐릭터 > 지배인 */
+/** 올린 그림 > 고른 캐릭터 > 이 테마의 바탕화면 캐릭터 > 지배인. 그림일 때 이름은 바탕화면 캐릭터 */
 export function quickAvatar(chosen: string | null, set: string, deskRole: string | undefined): QuickAvatar {
-  if (chosen?.startsWith('data:') === true) return { kind: 'image', src: chosen };
-  return { kind: 'character', set, role: chosen ?? deskRole ?? 'intake' };
+  const image = chosen?.startsWith('data:') === true ? chosen : null;
+  return { set, role: (image === null ? chosen : null) ?? deskRole ?? 'intake', image };
 }
 
 export interface QuickMessage {

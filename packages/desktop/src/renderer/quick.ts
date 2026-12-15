@@ -25,7 +25,7 @@ const PLACEHOLDER = { todo: 'New todo…  (Enter to add, Esc to close)', memo: '
 let draft: 'chat' | 'todo' | 'memo' = 'chat';
 let popOpen = false;
 
-const DRAFT_HINT = { chat: '델피에게 말하기…', todo: '할 일 한 줄…  (Esc 로 대화로)', memo: '메모…  (Shift+Enter 줄바꿈)' } as const;
+const DRAFT_HINT = { todo: '할 일 한 줄…  (Esc 로 대화로)', memo: '메모…  (Shift+Enter 줄바꿈)' } as const;
 
 function approvalCard(a: QuickView['approvals'][number]): HTMLElement {
   const card = el('div', 'qc-ask');
@@ -38,19 +38,22 @@ function approvalCard(a: QuickView['approvals'][number]): HTMLElement {
   return card;
 }
 
+const spriteOf = (v: QuickView) => {
+  const role = (CHARACTER_ROLES as readonly string[]).includes(v.avatar.role) ? (v.avatar.role as CharacterRole) : 'intake';
+  return setSprite(characterSetById(v.avatar.set), role);
+};
+
 /** 동그라미 프로필: 올린 그림이면 img, 아니면 캐릭터 얼굴을 캔버스에 그린다 */
 function avatar(v: QuickView, cls: string): HTMLElement {
   const box = el('div', cls);
-  const a = v.avatar;
-  if (a.kind === 'image') {
+  if (v.avatar.image !== null) {
     const img = el('img');
-    img.src = a.src;
+    img.src = v.avatar.image;
     img.alt = '';
     box.append(img);
   } else {
-    const role = (CHARACTER_ROLES as readonly string[]).includes(a.role) ? (a.role as CharacterRole) : 'intake';
     const cv = el('canvas');
-    paintSpriteFace(cv, setSprite(characterSetById(a.set), role), 4);
+    paintSpriteFace(cv, spriteOf(v), 4);
     box.append(cv);
   }
   return box;
@@ -61,7 +64,8 @@ function paintChat(v: QuickView): void {
   const head = el('div', 'qc-hd');
   const who = el('div', 'qc-name');
   const state = el('span', c.live > 0 ? 'qc-state on' : 'qc-state', c.live > 0 ? `일하는 중 ${c.live}` : '쉬는 중');
-  who.append(el('b', undefined, '델피'), state);
+  const name = spriteOf(v).name;
+  who.append(el('b', undefined, name), state);
   const pick = btn(`${c.title} ▾`, 'qc-session', () => {
     popOpen = !popOpen;
     paint();
@@ -91,7 +95,7 @@ function paintChat(v: QuickView): void {
   }
   for (const a of v.approvals) parts.push(approvalCard(a));
   const msgs = el('div', 'qc-msgs');
-  if (c.messages.length === 0) msgs.append(el('div', 'qc-empty', '델피에게 무엇이든 말해 보세요. 일은 팀에 맡기고, 여기서 계속 이어 갈 수 있어요.'));
+  if (c.messages.length === 0) msgs.append(el('div', 'qc-empty', `${name}에게 무엇이든 말해 보세요. 일은 팀에 맡기고, 여기서 계속 이어 갈 수 있어요.`));
   for (const m of c.messages) {
     const bub = el('div', 'qc-bub', m.reply);
     if (m.live) {
@@ -115,7 +119,7 @@ function paintChat(v: QuickView): void {
   };
   chips.append(chip('＋ 할 일', draft === 'todo', toggle('todo')), chip('✎ 메모', draft === 'memo', toggle('memo')), chip('↗ 탭 · Docker', false, () => quick.menu()));
   const box = el('div', 'qc-cmp');
-  input.placeholder = DRAFT_HINT[draft];
+  input.placeholder = draft === 'chat' ? `${name}에게 말하기…` : DRAFT_HINT[draft];
   input.rows = draft === 'memo' ? 3 : 2;
   const row = el('div', 'qc-row');
   const target = draft === 'chat' ? (c.session === null ? '→ Main' : '→ 이 세션') : draft === 'todo' ? '→ 할 일' : '→ 메모';
