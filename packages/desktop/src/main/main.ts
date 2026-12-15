@@ -131,7 +131,7 @@ import { summarizeRequest } from '../shared/approval-summary.js';
 import { TodoStore } from './data/todo-store.js';
 import { MemoService } from './data/memo-service.js';
 import { QuickPanel } from './pet/quick-panel.js';
-import { isQuickChannel, QUICK_IPC, quickChat, quickJob, type QuickMode, type QuickView } from '../shared/quick-panel.js';
+import { isQuickChannel, QUICK_IPC, quickAvatar, quickChat, quickJob, type QuickMode, type QuickView } from '../shared/quick-panel.js';
 import { ACTION_LABEL, PET_TABS, petDockerMenu, type ContainerAction, type PetDocker } from '../shared/pet-tools.js';
 import type { DockerService } from './docker/docker-service.js';
 import type { JobView } from '../shared/ipc.js';
@@ -1298,6 +1298,7 @@ void app.whenReady().then(async () => {
     await settingsStore.save(settings);
     screenAsk?.apply(settings.screenAsk);
     deskDelfi?.refreshLook();
+    refreshQuick();
     // 하루 기억을 새로 켤 때 한 번 알린다(취소하면 다시 끈다)
     if (settings.dayMemory.enabled && !before.dayMemory) {
       const ok = isAutomatedRun(process.env) || (await confirmDayMemory());
@@ -2228,6 +2229,7 @@ function quickNow(): QuickView {
     approvals: pending.map((v) => ({ id: v.id, who: v.roleName, headline: v.summary.headline, simple: v.ask === null })),
     job: quickJob(jobs, deskDelfi?.lastJobId ?? null),
     chat: quickChat(jobs, quickSession),
+    avatar: quickAvatar(settings.chatAvatar, settings.characterSet, settings.deskPetRoles[settings.characterSet]),
   };
 }
 

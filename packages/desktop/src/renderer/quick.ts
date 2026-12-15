@@ -1,5 +1,8 @@
 import type { QuickBridge, QuickView } from '../shared/quick-panel.js';
 import { el, isEnterKey } from './dom.js';
+import { characterSetById } from './character-sets/index.js';
+import { CHARACTER_ROLES, setSprite, type CharacterRole } from './characters.js';
+import { paintSpriteFace } from './pixel-art.js';
 
 /** 델피 빠른 창 화면. 글은 전부 textContent 로만 넣는다. */
 const quick = (window as unknown as { quick: QuickBridge }).quick;
@@ -35,6 +38,24 @@ function approvalCard(a: QuickView['approvals'][number]): HTMLElement {
   return card;
 }
 
+/** 동그라미 프로필: 올린 그림이면 img, 아니면 캐릭터 얼굴을 캔버스에 그린다 */
+function avatar(v: QuickView, cls: string): HTMLElement {
+  const box = el('div', cls);
+  const a = v.avatar;
+  if (a.kind === 'image') {
+    const img = el('img');
+    img.src = a.src;
+    img.alt = '';
+    box.append(img);
+  } else {
+    const role = (CHARACTER_ROLES as readonly string[]).includes(a.role) ? (a.role as CharacterRole) : 'intake';
+    const cv = el('canvas');
+    paintSpriteFace(cv, setSprite(characterSetById(a.set), role), 4);
+    box.append(cv);
+  }
+  return box;
+}
+
 function paintChat(v: QuickView): void {
   const c = v.chat;
   const head = el('div', 'qc-hd');
@@ -51,7 +72,7 @@ function paintChat(v: QuickView): void {
     b.title = title;
     return b;
   };
-  head.append(el('div', 'qc-avatar', '🍰'), who, el('span', 'qc-gap'), pick, icon('⤢', 'rauha 큰 창', () => quick.openMain(c.replyTo)), icon('⋯', '메뉴', () => quick.menu()), icon('✕', '닫기 (Esc)', () => quick.hide()));
+  head.append(avatar(v, 'qc-avatar'), who, el('span', 'qc-gap'), pick, icon('⤢', 'rauha 큰 창', () => quick.openMain(c.replyTo)), icon('⋯', '메뉴', () => quick.menu()), icon('✕', '닫기 (Esc)', () => quick.hide()));
   const parts: HTMLElement[] = [head];
   if (popOpen) {
     const pop = el('div', 'qc-pop');
@@ -80,7 +101,7 @@ function paintChat(v: QuickView): void {
       bub.append(line);
     } else if (m.stopped) bub.classList.add('stopped');
     const ai = el('div', 'qc-ai');
-    ai.append(el('div', 'qc-avatar sm', '🍰'), bub);
+    ai.append(avatar(v, 'qc-avatar sm'), bub);
     msgs.append(el('div', 'qc-me', m.me), ai);
   }
   parts.push(msgs);

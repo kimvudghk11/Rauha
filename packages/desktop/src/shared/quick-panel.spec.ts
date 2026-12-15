@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isQuickChannel, placeQuick, quickChat, quickJob } from './quick-panel.js';
+import { isQuickChannel, placeQuick, quickAvatar, quickChat, quickJob } from './quick-panel.js';
 
 const job = (id: string, status: 'queued' | 'running' | 'waiting' | 'done' | 'stopped', extra: Partial<{ lastLine: string; result: string; stopReason: string; request: string }> = {}) => ({
   id,
@@ -111,5 +111,16 @@ describe('대화창 자리: 델피가 화면 어디 있느냐에 따라 위·아
     const q = placeQuick(pet(1300, 380), area, size);
     expect(q.y).toBeGreaterThanOrEqual(0);
     expect(q.y + size.height).toBeLessThanOrEqual(900);
+  });
+});
+
+describe('대화창 프로필 그림', () => {
+  it('고른 게 없으면 이 테마의 바탕화면 캐릭터, 그것도 없으면 지배인', () => {
+    expect(quickAvatar(null, 'cafe', 'tester')).toEqual({ kind: 'character', set: 'cafe', role: 'tester' });
+    expect(quickAvatar(null, 'cafe', undefined)).toEqual({ kind: 'character', set: 'cafe', role: 'intake' });
+  });
+  it('캐릭터를 고르면 그 캐릭터, 그림을 올렸으면 그 그림', () => {
+    expect(quickAvatar('writer', 'cafe', 'tester')).toEqual({ kind: 'character', set: 'cafe', role: 'writer' });
+    expect(quickAvatar('data:image/png;base64,AA==', 'cafe', 'tester')).toEqual({ kind: 'image', src: 'data:image/png;base64,AA==' });
   });
 });

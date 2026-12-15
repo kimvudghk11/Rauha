@@ -252,3 +252,17 @@ describe('claudeMdApplies', () => {
     expect(parseSettings({ claudeMdOffFolders: ['/a', 3, ' ', '/a'] }).claudeMdOffFolders).toEqual(['/a']);
   });
 });
+
+describe('대화창 프로필(chatAvatar)', () => {
+  it('기본은 비어 있어 바탕화면 캐릭터를 쓴다', () => {
+    expect(DEFAULT_SETTINGS.chatAvatar).toBeNull();
+  });
+  it('역할 id 와 작은 그림(data URL)만 받고 나머지는 버린다', () => {
+    expect(parseSettings({ chatAvatar: 'tester' }).chatAvatar).toBe('tester');
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    expect(parseSettings({ chatAvatar: png }).chatAvatar).toBe(png);
+    for (const bad of ['Bad Role!', 'data:text/html;base64,PGI+', 'data:image/svg+xml;base64,PHN2Zz4=', `data:image/png;base64,${'A'.repeat(300_000)}`, 3, null, '']) {
+      expect(parseSettings({ chatAvatar: bad }).chatAvatar).toBeNull();
+    }
+  });
+});

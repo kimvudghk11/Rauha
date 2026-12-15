@@ -386,7 +386,31 @@ export function buildSettings(api: SettingsApi, onLayout: (layout: 'A' | 'B' | '
         (role) => void api.update({ deskPetRoles: { ...next.deskPetRoles, [next.characterSet]: role } }).then(paintDeskRole),
       );
       roleSelect.setAttribute('aria-label', 'Desktop character');
-      deskRoleBox.replaceChildren(row('Desktop character (this concept)', roleSelect));
+      deskRoleBox.replaceChildren(row('Desktop character (this concept)', roleSelect), chatAvatarRow(next, set));
+    };
+    // 델피 대화창 동그라미 프로필: 바탕화면 캐릭터(기본)·다른 캐릭터·내 그림
+    const chatAvatarRow = (next: Settings, set: ReturnType<typeof characterSetById>): HTMLElement => {
+      const file = el('input');
+      file.type = 'file';
+      file.accept = 'image/png,image/jpeg,image/webp';
+      file.hidden = true;
+      file.addEventListener('change', () => {
+        const f = file.files?.[0];
+        if (f !== undefined) void squareImage(f).then((src) => api.update({ chatAvatar: src })).then(paintDeskRole);
+      });
+      const current = next.chatAvatar === null ? 'desk' : next.chatAvatar.startsWith('data:') ? 'image' : next.chatAvatar;
+      const pick = select<string>(
+        [['desk', 'Same as desktop character'], ...CHARACTER_ROLES.map((r) => [r, setSprite(set, r).name] as const), ...(current === 'image' ? [['image', 'My picture'] as const] : [])],
+        current,
+        (v) => { if (v !== 'image') void api.update({ chatAvatar: v === 'desk' ? null : v }).then(paintDeskRole); },
+      );
+      pick.setAttribute('aria-label', 'Chat window profile');
+      const upload = el('button', 'btn', 'Upload picture…');
+      upload.type = 'button';
+      upload.addEventListener('click', () => file.click());
+      const box = el('div', 'limit');
+      box.append(pick, upload, file);
+      return row('Chat window profile (right-click the character)', box);
     };
     paintDeskRole(s);
     const picker = buildThemePicker(s.characterSet, (id) => void api.update({ characterSet: id }).then((next) => {
@@ -440,4 +464,16 @@ export function buildSettings(api: SettingsApi, onLayout: (layout: 'A' | 'B' | '
       if (key === 'team') teamPane?.scrollIntoView({ block: 'start' });
     });
   return { root, refresh: render, reopen, reveal, repaintTeam };
+}
+
+/** 올린 그림을 가운데 기준 128px 정사각형 png 로 줄인다(설정 파일이 커지지 않게) */
+function squareImage(file: File): Promise<string> {
+  return createImageBitmap(file).then((bmp) => {
+    const side = Math.min(bmp.width, bmp.height);
+    const cv = document.createElement('canvas');
+    cv.width = 128;
+    cv.height = 128;
+    cv.getContext('2d')?.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 128, 128);
+    return cv.toDataURL('image/png');
+  });
 }
