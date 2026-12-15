@@ -120,7 +120,7 @@ export function buildChat(actions: ChatActions) {
   const leadHint = el('span', 'hint');
   const leadHintText = (): string => `Hand work to ${leadName()}. You can send the next task right away.`;
   leadHint.textContent = leadHintText();
-  head.append(headFace, el('b', undefined, 'Main'), leadHint, layoutToggle);
+  head.append(headFace, el('b', 'head-name', 'Main'), leadHint, layoutToggle);
   // 누구에게 물을지: 채팅 맨 위 AI 줄(Claude 팀 기본 · Kiro · ChatGPT, 로그인 단추 포함). 바깥 AI 는 읽기 전용 한 번 묻기
   let target: ChatTarget = 'team';
   const aiBar = actions.ai === undefined ? null : buildAiBar(actions.ai, (t) => {
@@ -408,7 +408,7 @@ export function buildChat(actions: ChatActions) {
   }
   /**
    * 이어서 묻기를 보낸다. 받지 못하면 false.
-   * inTask(태스크 안에서): Main 에 새 말풍선 없이 그 태스크 대화 아래로 쌓인다. 아니면(Main 답장) Main 에 인용 달린 말풍선.
+   * inTask(태스크 안에서): 그 태스크 대화 아래로 쌓이고, Main 에도 "↩ In team ·" 인용 달린 말풍선으로 올라간다. 아니면(Main 답장) Main 에 인용 달린 말풍선.
    */
   async function sendFollowUp(parent: JobView, text: string, inTask = false): Promise<boolean> {
     if (actions.followUp === undefined) return false;
