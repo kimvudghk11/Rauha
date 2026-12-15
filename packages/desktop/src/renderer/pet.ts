@@ -4,7 +4,8 @@
  */
 import type { PetBridge, PetView } from '../shared/desk-pet-ipc.js';
 import { SpeechGate, toSixteenK } from '../shared/voice/speech-gate.js';
-import { useCharacterSet, type CharacterState } from './characters.js';
+import { isDragMove } from '../shared/pet-drag.js';
+import { CHARACTER_ROLES, useCharacterSet, type CharacterRole, type CharacterState } from './characters.js';
 import { pixelArt } from './pixel-art.js';
 
 declare global {
@@ -15,9 +16,8 @@ declare global {
 
 const SCALE = 5;
 const CANVAS = { width: 240, height: 110 } as const;
-const ROLE = 'intake' as const;
-
-useCharacterSet('cafe');
+const DEFAULT_ROLE: CharacterRole = 'intake';
+const isRole = (r: string): r is CharacterRole => (CHARACTER_ROLES as readonly string[]).includes(r);
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const bubble = document.getElementById('bubble') as HTMLDivElement;
@@ -27,14 +27,28 @@ canvas.height = CANVAS.height;
 const ctx = canvas.getContext('2d')!;
 ctx.imageSmoothingEnabled = false;
 
-const { w: cw, h: ch } = pixelArt.size(ROLE);
-const cellX = Math.floor((CANVAS.width / SCALE - cw) / 2);
-const cellY = CANVAS.height / SCALE - ch - 1;
-
-let view: PetView = { mode: 'pause', facing: 'left', bubble: null, thinking: false, mic: 'off' };
+let view: PetView = { mode: 'pause', facing: 'left', bubble: null, thinking: false, mic: 'off', characterSet: 'ocean', role: DEFAULT_ROLE };
+let role: CharacterRole = DEFAULT_ROLE;
+let cw = 0;
+let ch = 0;
+let cellX = 0;
+let cellY = 0;
 let tick = 0;
 
+/** 테마와 역할이 바뀌면 그 캐릭터 크기에 맞춰 선 자리를 다시 잡는다 */
+function applyLook(next: PetView): void {
+  useCharacterSet(next.characterSet);
+  role = isRole(next.role) ? next.role : DEFAULT_ROLE;
+  const size = pixelArt.size(role);
+  cw = size.w;
+  ch = size.h;
+  cellX = Math.floor((CANVAS.width / SCALE - cw) / 2);
+  cellY = CANVAS.height / SCALE - ch - 1;
+}
+applyLook(view);
+
 function stateOf(v: PetView): CharacterState {
+  if (v.mode === 'held' || v.mode === 'grumble') return 'stuck';
   if (v.thinking) return 'think';
   switch (v.mode) {
     case 'listen':
@@ -54,7 +68,7 @@ function draw(): void {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   // 걸을 때는 한 걸음마다 살짝 통통 튄다
   const bob = view.mode === 'roam' && (tick >> 1) % 2 === 1 ? -1 : 0;
-  pixelArt.draw(ctx, ROLE, stateOf(view), tick, { x: cellX, y: cellY + bob, scale: SCALE, flip: view.facing === 'right', seed: 0 });
+  pixelArt.draw(ctx, role, stateOf(view), tick, { x: cellX, y: cellY + bob, scale: SCALE, flip: view.facing === 'right', seed: 0 });
 }
 
 setInterval(() => {
@@ -72,7 +86,14 @@ function overDelfi(x: number, y: number): boolean {
   const r = bubble.getBoundingClientRect();
   return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
+let press: { x: number; y: number } | null = null;
+let dragging = false;
 window.addEventListener('mousemove', (e) => {
+  if (press !== null && !dragging && isDragMove(press, { x: e.clientX, y: e.clientY })) {
+    dragging = true;
+    window.pet.dragStart();
+  }
+  if (dragging) return;
   const on = overDelfi(e.clientX, e.clientY);
   if (on === hovering) return;
   hovering = on;
@@ -84,8 +105,17 @@ window.addEventListener('mouseleave', () => {
   hovering = false;
   window.pet.hover(false);
 });
-window.addEventListener('click', (e) => {
-  if (overDelfi(e.clientX, e.clientY)) window.pet.click();
+window.addEventListener('mousedown', (e) => {
+  if (e.button === 0 && overDelfi(e.clientX, e.clientY)) press = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('mouseup', (e) => {
+  if (e.button !== 0) return;
+  const wasDragging = dragging;
+  const wasPress = press !== null;
+  press = null;
+  dragging = false;
+  if (wasDragging) window.pet.dragEnd();
+  else if (wasPress && overDelfi(e.clientX, e.clientY)) window.pet.click();
 });
 window.addEventListener('contextmenu', (e) => {
   e.preventDefault();
@@ -142,6 +172,7 @@ function syncMic(want: boolean): void {
 }
 
 window.pet.onView((next) => {
+  if (next.characterSet !== view.characterSet || next.role !== view.role) applyLook(next);
   view = next;
   bubble.hidden = next.bubble === null;
   if (next.bubble !== null) bubble.textContent = next.bubble;

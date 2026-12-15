@@ -31,6 +31,8 @@ export interface DeskDelfiDeps {
   log(text: string): void;
   /** 돌아다닐 화면(작업표시줄을 뺀 영역). 평소엔 주 모니터 */
   area(): { x: number; y: number; width: number; height: number };
+  /** 지금 캐릭터 테마와 바탕화면에 세울 역할(설정에서 읽는다) */
+  look(): { readonly characterSet: string; readonly role: string };
   /** 보이기·마이크 설정이 바뀌었을 때(알림 영역 메뉴 다시 그리기) */
   changed(): void;
 }
@@ -55,6 +57,8 @@ export class DeskDelfi {
   /** 회의 받아쓰는 동안은 "델피~" 듣기를 멈춘다(마이크를 두 곳이 잡지 않게, 회의 말에 끼어들지 않게) */
   private meetingBusy = false;
   private lastView = '';
+  /** 끌고 있는 동안: 커서와 창 왼쪽 위의 차이 */
+  private grab: { readonly dx: number; readonly dy: number } | null = null;
   private lastJob: string | null = null;
   /** 마지막 일이 질문 창(화면 보고 묻기)에서 온 것인지: 끝나면 "답 나왔어요", 누르면 질문 창 */
   private lastFromScreen = false;
@@ -111,6 +115,8 @@ export class DeskDelfi {
     ipc.on(PET_IPC.hover, (_e, on: unknown) => this.window?.setIgnoreMouseEvents(on !== true, { forward: true }));
     ipc.on(PET_IPC.click, () => (this.lastFromScreen && this.lastJob !== null && this.deps.openAsk !== undefined ? this.deps.openAsk(this.lastJob) : this.deps.openMain(this.lastJob)));
     ipc.on(PET_IPC.menu, () => this.popupMenu());
+    ipc.on(PET_IPC.dragStart, () => this.startDrag());
+    ipc.on(PET_IPC.dragEnd, () => this.endDrag());
     ipc.on(PET_IPC.micFailed, (_e, reason: unknown) => {
       this.deps.log(`마이크를 못 엶: ${String(reason)}`);
       this.setPrefs({ ...this.prefs, mic: false });
@@ -249,11 +255,37 @@ export class DeskDelfi {
     if (this.pet !== null) this.pet = this.pet.within(this.deps.area());
   };
 
+  /** 설정에서 테마나 바탕화면 캐릭터가 바뀌었을 때 */
+  refreshLook(): void {
+    this.push();
+  }
+
+  private startDrag(): void {
+    const w = this.window;
+    if (w === null || w.isDestroyed() || this.pet === null) return;
+    const cursor = screen.getCursorScreenPoint();
+    this.grab = { dx: cursor.x - this.pet.pos.x, dy: cursor.y - this.pet.pos.y };
+    this.pet = this.pet.grab(Date.now());
+    w.setIgnoreMouseEvents(false);
+    this.push();
+  }
+
+  private endDrag(): void {
+    this.grab = null;
+    if (this.pet !== null) this.pet = this.pet.drop(Date.now());
+    this.push();
+  }
+
   private tick(): void {
     const w = this.window;
     if (w === null || w.isDestroyed() || this.pet === null) return;
     const before = this.pet.pos;
+    if (this.grab !== null) {
+      const cursor = screen.getCursorScreenPoint();
+      this.pet = this.pet.moveTo({ x: cursor.x - this.grab.dx, y: cursor.y - this.grab.dy }, Date.now());
+    }
     this.pet = this.pet.step(Date.now(), Math.random);
+    if (this.pet.mode !== 'held') this.grab = null;
     const { x, y } = this.pet.pos;
     if (Math.round(x) !== Math.round(before.x) || Math.round(y) !== Math.round(before.y)) w.setPosition(Math.round(x), Math.round(y));
     this.push();
@@ -397,7 +429,7 @@ export class DeskDelfi {
   private push(force = false): void {
     const w = this.window;
     if (w === null || w.isDestroyed() || this.pet === null) return;
-    const view: PetView = { mode: this.pet.mode, facing: this.pet.facing, bubble: this.pet.bubble(Date.now()), thinking: this.thinking, mic: this.micState() };
+    const view: PetView = { mode: this.pet.mode, facing: this.pet.facing, bubble: this.pet.bubble(Date.now()), thinking: this.thinking, mic: this.micState(), ...this.deps.look() };
     const key = JSON.stringify(view);
     if (!force && key === this.lastView) return;
     this.lastView = key;

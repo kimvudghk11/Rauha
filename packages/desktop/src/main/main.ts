@@ -1280,6 +1280,7 @@ void app.whenReady().then(async () => {
     settings = updateSettings(settings, (typeof patch === 'object' && patch !== null ? patch : {}) as SettingsPatch);
     await settingsStore.save(settings);
     screenAsk?.apply(settings.screenAsk);
+    deskDelfi?.refreshLook();
     // 하루 기억을 새로 켤 때 한 번 알린다(취소하면 다시 끈다)
     if (settings.dayMemory.enabled && !before.dayMemory) {
       const ok = isAutomatedRun(process.env) || (await confirmDayMemory());
@@ -2210,6 +2211,7 @@ function startDeskDelfi(): void {
     meetingItems: () => meetingMenuItems(),
     openAsk: (jobId) => screenAsk?.reopen(jobId, runnerRef === null ? null : (boardView(runnerRef.board, threads).jobs.find((j) => j.id === jobId) ?? null)),
     log: (text) => appLog.record('main', `[델피] ${text}`),
+    look: () => ({ characterSet: settings.characterSet, role: settings.deskPetRoles[settings.characterSet] ?? 'intake' }),
     changed: () => refreshTray(),
     // 확인용 실행(RAUHA_DISPLAY=2)은 그 모니터에서 돌아다닌다
     area: () => {

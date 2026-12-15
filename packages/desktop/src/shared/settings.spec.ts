@@ -85,6 +85,19 @@ describe('canWork', () => {
   });
 });
 
+describe('바탕화면 캐릭터(deskPetRoles)', () => {
+  it('기본은 비어 있고, 알려진 테마의 역할 id 만 받는다', () => {
+    expect(DEFAULT_SETTINGS.deskPetRoles).toEqual({});
+    expect(parseSettings({ deskPetRoles: { cafe: 'tester', forest: 'writer' } }).deskPetRoles).toEqual({ cafe: 'tester', forest: 'writer' });
+    expect(parseSettings({ deskPetRoles: { nope: 'tester', cafe: 'Bad Role!', ocean: 3, farm: '' } }).deskPetRoles).toEqual({});
+    for (const bad of [null, 3, 'x', [], undefined]) expect(parseSettings({ deskPetRoles: bad }).deskPetRoles).toEqual({});
+  });
+  it('일부만 바꿔도 다른 테마의 선택은 남는다', () => {
+    const one = updateSettings(DEFAULT_SETTINGS, { deskPetRoles: { cafe: 'tester' } });
+    expect(updateSettings(one, { deskPetRoles: { ...one.deskPetRoles, forest: 'writer' } }).deskPetRoles).toEqual({ cafe: 'tester', forest: 'writer' });
+  });
+});
+
 describe('캐릭터 테마(characterSet)', () => {
   it('기본은 바다 친구들(ocean)이고 알려진 id만 받는다', () => {
     expect(DEFAULT_SETTINGS.characterSet).toBe('ocean');

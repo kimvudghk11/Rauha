@@ -7,6 +7,8 @@ const bridge: PetBridge = {
   hover: (on) => ipcRenderer.send(PET_IPC.hover, on === true),
   click: () => ipcRenderer.send(PET_IPC.click),
   menu: () => ipcRenderer.send(PET_IPC.menu),
+  dragStart: () => ipcRenderer.send(PET_IPC.dragStart),
+  dragEnd: () => ipcRenderer.send(PET_IPC.dragEnd),
   micFailed: (reason) => ipcRenderer.send(PET_IPC.micFailed, String(reason).slice(0, 300)),
   onView: (listener) => void ipcRenderer.on(PET_IPC.view, (_e, view: PetView) => listener(view)),
 };

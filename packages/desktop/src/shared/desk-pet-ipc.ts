@@ -8,6 +8,9 @@ export const PET_IPC = {
   hover: 'pet:hover',
   click: 'pet:click',
   menu: 'pet:menu',
+  /** 창 → main: 마우스로 끌기 시작·끝(끄는 동안의 위치는 main 이 커서를 읽어 따라간다) */
+  dragStart: 'pet:drag-start',
+  dragEnd: 'pet:drag-end',
   /** 창 → main: 마이크를 못 열었을 때 */
   micFailed: 'pet:mic-failed',
   /** main → 창: 보일 모습 */
@@ -23,6 +26,9 @@ export interface PetView {
   /** 받아쓰는 중(생각하는 모습) */
   readonly thinking: boolean;
   readonly mic: MicState;
+  /** 캐릭터 테마 id와 그 테마에서 바탕화면에 세울 역할 id */
+  readonly characterSet: string;
+  readonly role: string;
 }
 
 export interface PetBridge {
@@ -30,6 +36,8 @@ export interface PetBridge {
   hover(on: boolean): void;
   click(): void;
   menu(): void;
+  dragStart(): void;
+  dragEnd(): void;
   micFailed(reason: string): void;
   onView(listener: (view: PetView) => void): void;
 }
