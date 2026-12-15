@@ -4,7 +4,7 @@ import { placeQuick, QUICK_IPC, type QuickSide, type QuickView } from '../../sha
 const WIDTH = 392;
 const MIN_HEIGHT = 120;
 /** 처음 자리를 정할 때 쓰는 키: 대화창은 크게, 나머지는 작게 */
-const EXPECT = { chat: 560, other: 240 } as const;
+const EXPECT = { chat: 760, other: 240 } as const;
 
 /** 바탕화면 델피 옆에 뜨는 작은 창. 포커스를 잃거나 Esc 면 숨는다. */
 export class QuickPanel {
