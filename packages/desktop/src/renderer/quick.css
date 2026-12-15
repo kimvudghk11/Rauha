@@ -16,6 +16,9 @@ html, body { background: transparent; overflow: hidden; margin: 0; }
 .qc-hd { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px 14px; -webkit-app-region: drag; }
 .qc-hd button { -webkit-app-region: no-drag; }
 .qc-avatar { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-md); background: radial-gradient(circle at 35% 30%, var(--bright), var(--fi-orange)); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px rgba(233,179,106,.35); }
+.qc-avatar { overflow: hidden; }
+.qc-avatar img, .qc-avatar canvas { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.qc-avatar canvas { width: 78%; height: 78%; object-fit: contain; }
 .qc-avatar.sm { width: 22px; height: 22px; font-size: var(--fs-xs); box-shadow: none; }
 .qc-name { display: flex; flex-direction: column; line-height: 16px; }
 .qc-name b { color: var(--text); font-size: var(--fs-md); }

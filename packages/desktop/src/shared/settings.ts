@@ -51,6 +51,8 @@ export interface Settings {
   readonly characterSet: CharacterSetId;
   /** 바탕화면 델피로 세울 캐릭터(역할 id): 테마마다 따로 고른다. 안 고른 테마는 지배인 자리(intake) */
   readonly deskPetRoles: Readonly<Partial<Record<CharacterSetId, string>>>;
+  /** 델피 대화창 동그라미 프로필: 비면 바탕화면 캐릭터, 역할 id 면 그 캐릭터, data URL 이면 사용자가 올린 그림 */
+  readonly chatAvatar: string | null;
   /** 편집기 자동 저장(기본 끔) */
   readonly autoSave: AutoSaveMode;
   /** 최근에 쓴 작업 폴더(맨 앞이 가장 최근, 최대 5개). 고르는 것만 돕고, 열기 전 허락은 따로 받는다. */
@@ -108,6 +110,7 @@ export const DEFAULT_SETTINGS: Settings = {
   awsAccount: null,
   characterSet: DEFAULT_CHARACTER_SET,
   deskPetRoles: {},
+  chatAvatar: null,
   autoSave: 'off',
   recentFolders: [],
   models: ModelNames.defaults().toRecord(),
@@ -179,6 +182,7 @@ export function parseSettings(input: unknown): Settings {
     awsAccount: text(input['awsAccount']),
     characterSet: toCharacterSetId(input['characterSet']),
     deskPetRoles: deskPetRoles(input['deskPetRoles']),
+    chatAvatar: chatAvatar(input['chatAvatar']),
     autoSave: parseAutoSaveMode(input['autoSave']),
     recentFolders: folders(input['recentFolders']),
     models: ModelSettingsDto.from(input['models']).toRecord(),
@@ -197,6 +201,13 @@ function deskPetRoles(v: unknown): Readonly<Partial<Record<CharacterSetId, strin
     if (typeof role === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(role)) out[id] = role;
   }
   return out;
+}
+
+/** 역할 id 이거나 200KB 아래의 png·jpeg·webp 그림만(svg 는 스크립트가 들 수 있어 받지 않는다) */
+function chatAvatar(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  if (/^[a-z][a-z0-9-]{0,31}$/.test(v)) return v;
+  return v.length <= 200_000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null;
 }
 
 /**
