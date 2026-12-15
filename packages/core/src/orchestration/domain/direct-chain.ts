@@ -15,7 +15,7 @@ export interface DirectSession {
 /** 이만큼 지나면 새로 연다(사용자가 다른 일로 넘어갔을 가능성이 크다) */
 const MAX_AGE_MS = 3 * 3_600_000;
 /** 이을 대화 크기 상한: 넘으면 큰 대화를 통째로 다시 읽느라 비싸다 */
-const MAX_CONTEXT = 150_000;
+const MAX_CONTEXT = 80_000;
 const MAX_COUNT = 40;
 /** 캐시가 남아 있는 시간. 실측(2026-12-12): 이은 세션을 400초 뒤에 다시 이어도 캐시를 읽었다(구독 세션은 1시간) */
 const CACHE_TTL_MS = 3_600_000;

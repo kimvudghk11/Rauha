@@ -1,5 +1,10 @@
 # 변경 이력
 
+## 2026-12-15 메인 채팅 이어 가기 상한 15만 → 8만 토큰(v0.3.28)
+
+- 메인 채팅은 Claude Code 처럼 한 세션을 이어 가서 매 턴 앞 대화 전체를 다시 읽는다. 프롬프트 글을 줄인 것(턴당 수천 바이트)보다 이 크기가 훨씬 커서, 대화가 8만 토큰을 넘으면 앞 대화 요약과 함께 새로 열게 함(DirectChain MAX_CONTEXT). 8만~15만 사이에서 매 턴 다시 읽던 양이 절반 가까이 준다. 대신 새로 열 때 앞에서 읽은 파일 내용은 요약만 남는다.
+- 시험: direct-chain.spec 기대값 8만으로, 7.9만은 잇는다 추가. yarn test 6611개 통과.
+
 ## 2026-12-15 프롬프트 감량 3차(v0.3.27)
 
 - 팀원 역할 글의 "Use this depth to see further, never to guess…" 줄(역할마다 약 220B)을 빼고 공통 지침(AS_SUBAGENT)에 "Rest every claim on what you read or ran; the project's own conventions win over your preferences." 한 번만.

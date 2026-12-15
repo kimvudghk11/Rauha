@@ -13,9 +13,10 @@ describe('메인 채팅 Claude 세션 잇기', () => {
     expect(DirectChain.continues({ id: 's1', tier: 'sonnet', at, count: 0 }, { now: at, tier: 'opus' })).toBe(false);
   });
 
-  it('너무 오래됐거나(3시간) 대화가 너무 커지면(15만 토큰) 새로 연다', () => {
+  it('너무 오래됐거나(3시간) 대화가 너무 커지면(8만 토큰: 넘으면 매 턴 큰 대화를 다시 읽어 세션을 많이 쓴다) 새로 연다', () => {
     expect(DirectChain.continues({ id: 's1', tier: 'sonnet', at, count: 0 }, { now: at + 3 * 3_600_000 + 1, tier: 'sonnet' })).toBe(false);
-    expect(DirectChain.continues({ id: 's1', tier: 'sonnet', at, count: 0, context: 150_001 }, { now: at, tier: 'sonnet' })).toBe(false);
+    expect(DirectChain.continues({ id: 's1', tier: 'sonnet', at, count: 0, context: 80_001 }, { now: at, tier: 'sonnet' })).toBe(false);
+    expect(DirectChain.continues({ id: 's1', tier: 'sonnet', at, count: 0, context: 79_000 }, { now: at, tier: 'sonnet' })).toBe(true);
   });
 
   it('캐시가 식은 뒤(1시간)에는 큰 대화(3만 토큰 넘게)를 잇지 않고 새로 연다: 이으면 대화 전체를 캐시에 다시 쓴다(2026-12-12 실측: 400초 뒤에도 캐시 읽기)', () => {
