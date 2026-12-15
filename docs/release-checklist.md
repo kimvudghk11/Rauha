@@ -20,6 +20,13 @@
 - DB 나무 남은 일: 연결 여러 개를 동시에 펼치기(지금은 지금 연결 하나만), 스키마 단계(PostgreSQL search_path 밖), 테이블 더블클릭 = 새 SQL 탭(DBeaver 식 편집기 탭)은 없음.
 - Postman 대비 남은 것: 폴더 단위 인증·변수, fetch/axios/Python 코드 스니펫, 응답 검색·JSON 접기, 요청별 시간 제한·리다이렉트 끄기, WebSocket.
 
+## v0.3.26 (2026-12-15) — 프롬프트 감량 2차
+
+- 조사·문서·설계 팀원(surveyor·writer·designer)에게 CLAUDE.md 를 붙이지 않음. 비밀값 금지 한 줄은 모든 팀원에게.
+- tester 기본 effort high → medium.
+- 사용자 룰·취향·기억 블록 머리말 짧게.
+- 확인: 회사 폴더에서 surveyor·writer 를 불러 결과가 전과 같은지, 테스트 팀원이 쓰는 테스트 질이 괜찮은지.
+
 ## v0.3.25 (2026-12-15) — 프롬프트 감량 1차
 
 - 매 턴 붙는 지배인 지침(direct.md)·팀 안내(crewBrief)·팀원 공통 지침(AS_SUBAGENT)을 겹치는 줄 없이 다시 씀. 규칙은 그대로.

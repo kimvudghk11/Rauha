@@ -4,10 +4,10 @@ import { RoleOverridesDto } from './role-overrides.dto.js';
 import { REQUIRED_ROLES, RoleSettingsDto } from './role-settings.dto.js';
 
 describe('RoleSettingsDto', () => {
-  it('기본값: 접수는 sonnet medium, 테스트·구현은 sonnet high(haiku 는 쓰지 않는다)', () => {
+  it('기본값: 접수·테스트는 sonnet medium(테스트는 정해 준 동작을 쓰는 일이라 깊게 생각할 필요가 적다), 구현은 sonnet high(haiku 는 쓰지 않는다)', () => {
     const roles = RoleSettingsDto.defaults();
     expect(roles.get('intake')).toMatchObject({ tier: 'sonnet', effort: 'medium' });
-    expect(roles.get('tester')).toMatchObject({ tier: 'sonnet', effort: 'high' });
+    expect(roles.get('tester')).toMatchObject({ tier: 'sonnet', effort: 'medium' });
     expect(roles.get('implementer')).toMatchObject({ tier: 'sonnet', effort: 'high' });
     expect(roles.entries().every((e) => (e.tier as string) !== 'haiku')).toBe(true);
     expect(roles.get('implementer').tools).toContain('Bash');
@@ -23,7 +23,7 @@ describe('RoleSettingsDto', () => {
   it('환경 변수로 역할의 모델과 effort를 바꾼다', () => {
     const roles = RoleSettingsDto.defaults().withEnv({ RAUHA_ROLE_IMPLEMENTER: 'sonnet:high', RAUHA_ROLE_TESTER: 'opus' });
     expect(roles.get('implementer')).toMatchObject({ tier: 'sonnet', effort: 'high' });
-    expect(roles.get('tester')).toMatchObject({ tier: 'opus', effort: 'high' });
+    expect(roles.get('tester')).toMatchObject({ tier: 'opus', effort: 'medium' });
   });
 
   it('구현 시니어(opus)·마지막 시도(fable)는 주니어보다 예산 상한이 크다', () => {
