@@ -1,5 +1,6 @@
 /* 델피 빠른 창: 허락 기다림 · 지금 일 · 입력 한 줄. 창 높이는 내용에 맞춰 main 이 늘린다 */
 html, body { background: transparent; overflow: hidden; margin: 0; }
+html, body { height: 100%; }
 .quick { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border2); border-radius: var(--r-md); background: var(--card); box-sizing: border-box; }
 .quick h4 { margin: 0; font-size: var(--fs-sm); color: var(--dim); font-weight: 600; }
 .quick-item { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-sm); }
@@ -64,3 +65,11 @@ html, body { background: transparent; overflow: hidden; margin: 0; }
 .qc-target { font-size: var(--fs-xs); color: var(--dim); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 1px 9px; }
 .qc-hint { font-size: var(--fs-xs); color: var(--dim); opacity: .7; }
 .qc-send { width: 26px; height: 26px; border-radius: 50%; border: none; cursor: pointer; color: var(--bright); font-size: var(--fs-sm); background: var(--accent); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* 크기를 직접 정한 대화창: 창 높이를 채우고 대화 칸이 남는 높이를 가진다 */
+.quick.chat.sized { height: calc(100% - 24px); }
+.quick.chat.sized .qc-msgs { flex: 1; min-height: 0; max-height: none; }
+.qc-grip { position: absolute; right: -9px; width: 16px; height: 16px; z-index: 3; opacity: .5; -webkit-app-region: no-drag; touch-action: none; }
+.qc-grip:hover { opacity: 1; }
+.qc-grip.bottom { bottom: -9px; cursor: nwse-resize; border-right: 3px solid var(--dim); border-bottom: 3px solid var(--dim); border-bottom-right-radius: 10px; }
+.qc-grip.top { top: -9px; cursor: nesw-resize; border-right: 3px solid var(--dim); border-top: 3px solid var(--dim); border-top-right-radius: 10px; }

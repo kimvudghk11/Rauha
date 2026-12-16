@@ -26,3 +26,9 @@ export const isShortcutSheetKey = (e: KeyLike, platform: string): boolean => e.c
 
 /** 설정 열기: Ctrl+,(맥은 Cmd+,). 설정은 열한째 탭이라 숫자 키가 없어서 VS Code 관례를 따른다. */
 export const isSettingsKey = (e: KeyLike, platform: string): boolean => e.code === 'Comma' && modOf(e, platform) && !e.shiftKey && !e.altKey && e.isComposing !== true;
+
+/** 채팅 탭 단축키: Ctrl+N(맥은 Cmd+N) 새 작업, Ctrl+L(맥은 Cmd+L) 입력칸으로. 그 밖에는 null */
+export function chatShortcut(e: KeyLike, platform: string): 'new' | 'focus' | null {
+  if (!modOf(e, platform) || e.shiftKey || e.altKey || e.isComposing === true) return null;
+  return e.code === 'KeyN' ? 'new' : e.code === 'KeyL' ? 'focus' : null;
+}

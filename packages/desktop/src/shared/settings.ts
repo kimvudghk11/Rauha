@@ -56,6 +56,8 @@ export interface Settings {
   readonly deskPetRoles: Readonly<Partial<Record<CharacterSetId, string>>>;
   /** 델피 대화창 동그라미 프로필: 비면 바탕화면 캐릭터, 역할 id 면 그 캐릭터, data URL 이면 사용자가 올린 그림 */
   readonly chatAvatar: string | null;
+  /** 델피 대화창 크기(내가 끌어 정한 것). 없으면 내용에 맞춰 자동 */
+  readonly quickChatSize: { readonly width: number; readonly height: number } | null;
   /** 편집기 자동 저장(기본 끔) */
   readonly autoSave: AutoSaveMode;
   /** 최근에 쓴 작업 폴더(맨 앞이 가장 최근, 최대 5개). 고르는 것만 돕고, 열기 전 허락은 따로 받는다. */
@@ -115,6 +117,7 @@ export const DEFAULT_SETTINGS: Settings = {
   characterSet: DEFAULT_CHARACTER_SET,
   deskPetRoles: {},
   chatAvatar: null,
+  quickChatSize: null,
   autoSave: 'off',
   recentFolders: [],
   models: ModelNames.defaults().toRecord(),
@@ -188,6 +191,7 @@ export function parseSettings(input: unknown): Settings {
     characterSet: toCharacterSetId(input['characterSet']),
     deskPetRoles: deskPetRoles(input['deskPetRoles']),
     chatAvatar: chatAvatar(input['chatAvatar']),
+    quickChatSize: quickChatSize(input['quickChatSize']),
     autoSave: parseAutoSaveMode(input['autoSave']),
     recentFolders: folders(input['recentFolders']),
     models: ModelSettingsDto.from(input['models']).toRecord(),
@@ -206,6 +210,14 @@ function deskPetRoles(v: unknown): Readonly<Partial<Record<CharacterSetId, strin
     if (typeof role === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(role)) out[id] = role;
   }
   return out;
+}
+
+/** 50~4000 사이 너비·높이 한 쌍만(화면에 맞추는 건 창을 열 때) */
+function quickChatSize(v: unknown): { width: number; height: number } | null {
+  if (!isObject(v)) return null;
+  const { width, height } = v;
+  const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 50 && n <= 4000;
+  return ok(width) && ok(height) ? { width: Math.round(width), height: Math.round(height) } : null;
 }
 
 /** 역할 id 이거나 200KB 아래의 png·jpeg·webp 그림만(svg 는 스크립트가 들 수 있어 받지 않는다) */

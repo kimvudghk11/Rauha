@@ -266,3 +266,15 @@ describe('대화창 프로필(chatAvatar)', () => {
     }
   });
 });
+
+describe('델피 대화창 크기(quickChatSize)', () => {
+  it('기본은 자동(null)', () => {
+    expect(DEFAULT_SETTINGS.quickChatSize).toBeNull();
+  });
+  it('범위 안의 너비·높이만 받고 이상한 값은 버린다', () => {
+    expect(parseSettings({ quickChatSize: { width: 500.4, height: 700 } }).quickChatSize).toEqual({ width: 500, height: 700 });
+    expect(parseSettings({ quickChatSize: { width: 10, height: 700 } }).quickChatSize).toBeNull();
+    expect(parseSettings({ quickChatSize: { width: 500 } }).quickChatSize).toBeNull();
+    expect(parseSettings({ quickChatSize: 'big' }).quickChatSize).toBeNull();
+  });
+});

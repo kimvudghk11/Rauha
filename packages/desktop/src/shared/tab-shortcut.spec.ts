@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSettingsKey, isShortcutSheetKey, tabShortcutIndex } from './tab-shortcut.js';
+import { chatShortcut, isSettingsKey, isShortcutSheetKey, tabShortcutIndex } from './tab-shortcut.js';
 
 const key = (o: Partial<Parameters<typeof tabShortcutIndex>[0]> = {}) => ({ code: 'Digit1', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, ...o });
 
@@ -43,5 +43,23 @@ describe('설정 열기 단축키', () => {
     expect(isSettingsKey(k({ altKey: true }), 'win32')).toBe(false);
     expect(isSettingsKey(k({ code: 'Period' }), 'win32')).toBe(false);
     expect(isSettingsKey(k({ isComposing: true }), 'win32')).toBe(false);
+  });
+});
+
+describe('채팅 탭 단축키', () => {
+  const k = (o: Partial<Parameters<typeof chatShortcut>[0]> = {}) => ({ code: 'KeyN', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, ...o });
+  it('Ctrl+N 은 새 작업, Ctrl+L 은 입력칸', () => {
+    expect(chatShortcut(k(), 'win32')).toBe('new');
+    expect(chatShortcut(k({ code: 'KeyL' }), 'win32')).toBe('focus');
+  });
+  it('맥은 Cmd 만 쓰고 Ctrl 은 무시한다', () => {
+    expect(chatShortcut(k({ ctrlKey: false, metaKey: true }), 'darwin')).toBe('new');
+    expect(chatShortcut(k(), 'darwin')).toBeNull();
+  });
+  it('Shift·Alt·글자 조합 중·다른 키는 무시한다', () => {
+    expect(chatShortcut(k({ shiftKey: true }), 'win32')).toBeNull();
+    expect(chatShortcut(k({ altKey: true }), 'win32')).toBeNull();
+    expect(chatShortcut(k({ isComposing: true }), 'win32')).toBeNull();
+    expect(chatShortcut(k({ code: 'KeyP' }), 'win32')).toBeNull();
   });
 });

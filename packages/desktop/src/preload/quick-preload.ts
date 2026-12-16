@@ -12,6 +12,7 @@ const bridge: QuickBridge = {
   session: (id) => ipcRenderer.send(QUICK_IPC.session, typeof id === 'string' ? id : null),
   menu: () => ipcRenderer.send(QUICK_IPC.menu),
   fit: (height) => ipcRenderer.send(QUICK_IPC.fit, Number(height)),
+  resize: (width, height) => ipcRenderer.send(QUICK_IPC.resize, Number(width), Number(height)),
   onView: (listener) => void ipcRenderer.on(QUICK_IPC.view, (_e, view: QuickView) => listener(view)),
 };
 contextBridge.exposeInMainWorld('quick', bridge);

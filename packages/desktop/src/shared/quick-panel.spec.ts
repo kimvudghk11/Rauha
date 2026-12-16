@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isQuickChannel, placeQuick, quickAvatar, quickChat, quickJob } from './quick-panel.js';
+import { clampQuickSize, isQuickChannel, placeQuick, quickAvatar, quickChat, quickJob } from './quick-panel.js';
 
 const job = (id: string, status: 'queued' | 'running' | 'waiting' | 'done' | 'stopped', extra: Partial<{ lastLine: string; result: string; stopReason: string; request: string }> = {}) => ({
   id,
@@ -122,5 +122,22 @@ describe('대화창 프로필 그림', () => {
   it('캐릭터를 고르면 그 캐릭터(이름도 그 캐릭터), 그림을 올렸으면 그 그림에 이름은 바탕화면 캐릭터', () => {
     expect(quickAvatar('writer', 'cafe', 'tester')).toEqual({ set: 'cafe', role: 'writer', image: null });
     expect(quickAvatar('data:image/png;base64,AA==', 'cafe', 'tester')).toEqual({ set: 'cafe', role: 'tester', image: 'data:image/png;base64,AA==' });
+  });
+});
+
+describe('대화창 크기 조절(clampQuickSize)', () => {
+  const area = { width: 1000, height: 800 };
+  it('범위 안이면 그대로, 작으면 최소로, 크면 화면 크기로 맞춘다', () => {
+    expect(clampQuickSize(500, 600, area)).toEqual({ width: 500, height: 600 });
+    expect(clampQuickSize(100, 100, area)).toEqual({ width: 320, height: 300 });
+    expect(clampQuickSize(5000, 5000, area)).toEqual({ width: 1000, height: 800 });
+  });
+  it('0 이하·숫자가 아니면 자동 크기(null)', () => {
+    expect(clampQuickSize(0, 0, area)).toBeNull();
+    expect(clampQuickSize(NaN, 400, area)).toBeNull();
+    expect(clampQuickSize('400', 400, area)).toBeNull();
+  });
+  it('화면이 최소보다 작아도 최소 크기는 지킨다', () => {
+    expect(clampQuickSize(900, 900, { width: 200, height: 200 })).toEqual({ width: 320, height: 300 });
   });
 });

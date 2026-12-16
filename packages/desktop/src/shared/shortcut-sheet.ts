@@ -54,6 +54,8 @@ export function shortcutSheet(platform: string): readonly ShortcutGroup[] {
     {
       title: 'Chat',
       rows: [
+        { keys: `${mod}N`, label: 'New task in Main' },
+        { keys: `${mod}L`, label: 'Focus the message box' },
         { keys: 'Enter', label: 'Send' },
         { keys: `${shift}Enter`, label: 'New line' },
         { keys: '/', label: 'Pick a command' },

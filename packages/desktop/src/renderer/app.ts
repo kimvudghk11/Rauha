@@ -30,7 +30,7 @@ import { CommandBookDto } from '../shared/command-dto.js';
 import { buildSettings, limitBar } from './settings-view.js';
 import { createUsageFeed, usageTooltip } from './usage-feed.js';
 import { createChrome } from './chrome.js';
-import { isSettingsKey, isShortcutSheetKey, tabShortcutIndex } from '../shared/tab-shortcut.js';
+import { chatShortcut, isSettingsKey, isShortcutSheetKey, tabShortcutIndex } from '../shared/tab-shortcut.js';
 import { toggleShortcutSheet } from './shortcut-view.js';
 import { installClickGuard } from './click-guard.js';
 import { createUpdateFeed } from './update-view.js';
@@ -185,6 +185,13 @@ window.addEventListener('keydown', (e) => {
   if (isSettingsKey(e, platform) && document.querySelector('.veil') === null) {
     e.preventDefault();
     show('settings');
+    return;
+  }
+  const inChat = chatShortcut(e, platform);
+  if (inChat !== null && current === 'chat' && document.querySelector('.veil') === null) {
+    e.preventDefault();
+    if (inChat === 'new') chat.startNew();
+    else chat.focusInput();
     return;
   }
   const index = tabShortcutIndex(e, platform);
