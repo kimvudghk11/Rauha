@@ -50,6 +50,15 @@ export function paintSpriteFrame(canvas: HTMLCanvasElement, sprite: Sprite, fram
   if (ctx !== null) fillRows(ctx, rows, sprite.palette, 0, 0, scale, false);
 }
 
+/** 모양을 바꾼 격자(늘이고 누르고 기울인 그림)를 그림자와 함께 그린다. bottom 은 발이 닿는 바닥 줄, lift 는 떠오른 칸 수 */
+export function paintShapedRows(ctx: CanvasRenderingContext2D, sprite: Sprite, rows: readonly string[], x: number, top: number, bottom: number, lift: number, scale: number, flip: boolean): void {
+  const w = rows[0]!.length;
+  const sh = lift > 0 ? 4 : 2;
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.fillRect((x + Math.floor(sh / 2)) * scale, bottom * scale, (w - sh) * scale, scale);
+  fillRows(ctx, rows, sprite.palette, x, top, scale, flip);
+}
+
 /** 픽셀 격자로 그리는 공급자. 상태별 덧그림(말풍선 타자·물음표·느낌표·반짝이·땀방울·z)까지 한 곳에서 그린다. */
 export const pixelArt: CharacterArt = {
   size(role) {
