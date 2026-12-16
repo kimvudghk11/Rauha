@@ -198,11 +198,12 @@
 .limit .bar i.red { background: var(--red); }
 .limit .pct { min-width: 34px; font-size: var(--fs-sm); }
 .limit .dim { color: var(--dim); font-size: var(--fs-xs); white-space: nowrap; }
-.status-usage { display: flex; gap: 14px; margin-left: auto; }
-.status-usage .limit .lbl { width: auto; }
-.status-usage .limit .bar { flex-basis: 56px; }
-.status-usage .limit .dim { display: none; }
-.app[data-tier=xs] .status-usage { display: none; }
+.ag-usage { display: flex; flex-direction: column; gap: 4px; padding: var(--s2) 8px 0; }
+.ag-usage:empty { display: none; }
+.ag-usage .limit { gap: var(--s2); }
+.ag-usage .limit .lbl { width: 52px; }
+.ag-usage .limit .bar { flex: 1 1 40px; }
+.ag-usage .limit .dim { display: none; }
 .dialog.wizard { max-width: 520px; }
 .dialog.wizard p { white-space: pre-wrap; }
 .dialog.wizard .path { font-family: var(--mono); font-size: var(--fs-sm); word-break: break-all; }

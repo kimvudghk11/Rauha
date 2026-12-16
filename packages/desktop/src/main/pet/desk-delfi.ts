@@ -1,7 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { BrowserWindow, Menu, screen, type MenuItemConstructorOptions, type IpcMain, type IpcMainEvent, type WebContents } from 'electron';
-import { DeskPet, handsOver, INTRO_MS, lookAt } from '../../shared/desk-pet.js';
+import { app, BrowserWindow, Menu, screen, type MenuItemConstructorOptions, type IpcMain, type IpcMainEvent, type WebContents } from 'electron';
+import { DeskPet, handsOver, INTRO_MS, lookAt, windowCoord } from '../../shared/desk-pet.js';
 import { passesMouseThrough } from '../../shared/pet-drag.js';
 import { PET_IPC, type MicState, type PetView } from '../../shared/desk-pet-ipc.js';
 import type { QuickMode } from '../../shared/quick-panel.js';
@@ -16,6 +16,10 @@ const SIZE = { width: 240, height: 200 } as const;
 const TICK_MS = 50;
 /** 받을 수 있는 가장 긴 말(16kHz 로 20초) */
 const MAX_SAMPLES = 16000 * 20;
+/** 한꺼번에 처리 중인 소리 덩어리 상한(렌더러가 쏟아내도 메인이 막히지 않게) */
+const MAX_IN_FLIGHT = 3;
+/** 음성으로 들은 일은 이 시간 안에 델피를 눌러야 맡긴다 */
+const CONFIRM_MS = 8000;
 
 export interface DeskDelfiDeps {
   readonly preload: string;
@@ -63,7 +67,10 @@ export class DeskDelfi {
   private ear = Ear.idle();
   private templates: WakeTemplates;
   private prefs: Prefs;
-  private thinking = false;
+  private thinkingCount = 0;
+  private inFlight = 0;
+  /** 음성으로 들었지만 아직 맡기지 않은 일(델피를 누르면 맡긴다) */
+  private pending: { readonly task: string; readonly until: number } | null = null;
   /** 회의 받아쓰는 동안은 "델피~" 듣기를 멈춘다(마이크를 두 곳이 잡지 않게, 회의 말에 끼어들지 않게) */
   private meetingBusy = false;
   private lastView = '';
@@ -105,7 +112,7 @@ export class DeskDelfi {
   isSender(event: unknown): boolean {
     const e = event as IpcMainEvent;
     const w = this.window;
-    return w !== null && !w.isDestroyed() && e.sender === w.webContents && e.senderFrame?.parent === null && (e.senderFrame?.url ?? '').startsWith('file:') && (e.senderFrame?.url ?? '').includes('/pet.html');
+    return w !== null && !w.isDestroyed() && e.sender === w.webContents && e.senderFrame?.parent === null && (e.senderFrame?.url ?? '').startsWith('file:') && (e.senderFrame?.url ?? '').split(/[?#]/)[0]!.endsWith('/pet.html');
   }
 
   /** 이 창에서 오는 소리(마이크)만 허락한다. 그 밖의 권한·다른 창은 모두 거절 */
@@ -117,15 +124,20 @@ export class DeskDelfi {
 
   register(ipc: IpcMain): void {
     ipc.on(PET_IPC.segment, (_e, samples: unknown) => {
-      if (!(samples instanceof Float32Array) || samples.length === 0 || samples.length > MAX_SAMPLES) return;
-      void this.onSegment(samples).catch((error: unknown) => {
-        this.thinking = false;
-        this.deps.log(`음성 처리 실패: ${error instanceof Error ? error.message : String(error)}`);
-        this.push();
-      });
+      if (!(samples instanceof Float32Array) || samples.length === 0 || samples.length > MAX_SAMPLES || this.inFlight >= MAX_IN_FLIGHT) return;
+      this.inFlight += 1;
+      void this.onSegment(samples)
+        .catch((error: unknown) => {
+          this.deps.log(`음성 처리 실패: ${error instanceof Error ? error.message : String(error)}`);
+          this.push();
+        })
+        .finally(() => {
+          this.inFlight -= 1;
+        });
     });
     ipc.on(PET_IPC.hover, (_e, on: unknown) => this.window?.setIgnoreMouseEvents(passesMouseThrough(on === true, this.grab !== null), { forward: true }));
     ipc.on(PET_IPC.click, () => {
+      if (this.submitPending()) return;
       if (this.quick('home')) return;
       if (this.lastFromScreen && this.lastJob !== null && this.deps.openAsk !== undefined) this.deps.openAsk(this.lastJob);
       else this.deps.openMain(this.lastJob);
@@ -136,7 +148,7 @@ export class DeskDelfi {
     ipc.on(PET_IPC.dragStart, () => this.startDrag());
     ipc.on(PET_IPC.dragEnd, () => this.endDrag());
     ipc.on(PET_IPC.micFailed, (_e, reason: unknown) => {
-      this.deps.log(`마이크를 못 엶: ${String(reason)}`);
+      this.deps.log(`마이크를 못 엶: ${String(reason).slice(0, 300)}`);
       this.setPrefs({ ...this.prefs, mic: false });
       this.say('마이크를 열지 못했어요. Windows 설정 > 개인 정보 > 마이크를 확인해 주세요.', 7000);
     });
@@ -186,17 +198,18 @@ export class DeskDelfi {
       this.window = null;
       if (this.timer !== null) clearInterval(this.timer);
       this.timer = null;
+      this.watchDisplays(false);
     });
     void w.loadFile(this.deps.page);
     this.window = w;
-    screen.on('display-metrics-changed', this.onDisplay);
+    this.watchDisplays(true);
     this.timer = setInterval(() => this.tick(), TICK_MS);
     if (this.prefs.mic) void this.transcriber.warm();
   }
 
   hide(): void {
     this.setPrefs({ ...this.prefs, visible: false });
-    screen.off('display-metrics-changed', this.onDisplay);
+    this.watchDisplays(false);
     this.window?.destroy();
     this.window = null;
   }
@@ -272,6 +285,17 @@ export class DeskDelfi {
     this.deps.log(`모습 ${this.pet?.mode ?? '-'} 창 ${JSON.stringify(w.getPosition())} 계산 ${JSON.stringify(this.pet?.pos)} 목적지 ${JSON.stringify(this.pet?.target)} 영역 ${JSON.stringify(this.pet?.area)} 말풍선 ${this.pet?.bubble(Date.now()) ?? '-'}`);
   }
 
+  /** 모니터 크기·구성이 바뀔 때 델피를 화면 안으로 되돌리는 구독(두 번 붙지 않게 먼저 뗀다) */
+  private watchDisplays(on: boolean): void {
+    screen.off('display-metrics-changed', this.onDisplay);
+    screen.off('display-added', this.onDisplay);
+    screen.off('display-removed', this.onDisplay);
+    if (!on) return;
+    screen.on('display-metrics-changed', this.onDisplay);
+    screen.on('display-added', this.onDisplay);
+    screen.on('display-removed', this.onDisplay);
+  }
+
   private readonly onDisplay = (): void => {
     if (this.pet === null) return;
     const { pos, size } = this.pet;
@@ -309,16 +333,22 @@ export class DeskDelfi {
   private tick(): void {
     const w = this.window;
     if (w === null || w.isDestroyed() || this.pet === null) return;
-    const before = this.pet.pos;
-    if (this.grab !== null) {
-      const cursor = screen.getCursorScreenPoint();
-      this.pet = this.pet.moveTo({ x: cursor.x - this.grab.dx, y: cursor.y - this.grab.dy }, Date.now(), this.deps.areaAt(cursor));
+    try {
+      const before = this.pet.pos;
+      if (this.grab !== null) {
+        const cursor = screen.getCursorScreenPoint();
+        this.pet = this.pet.moveTo({ x: cursor.x - this.grab.dx, y: cursor.y - this.grab.dy }, Date.now(), this.deps.areaAt(cursor));
+      }
+      this.pet = this.pet.step(Date.now(), Math.random);
+      if (this.pet.mode !== 'held') this.grab = null;
+      const x = windowCoord(this.pet.pos.x);
+      const y = windowCoord(this.pet.pos.y);
+      if (x !== windowCoord(before.x) || y !== windowCoord(before.y)) w.setPosition(x, y);
+      this.push();
+    } catch (error) {
+      // 한 번 틀려도 오류 창이 뜨지 않게 하고, 다음 tick 에서 다시 한다
+      this.deps.log(`델피 움직이기 실패: ${error instanceof Error ? error.message : String(error)}`);
     }
-    this.pet = this.pet.step(Date.now(), Math.random);
-    if (this.pet.mode !== 'held') this.grab = null;
-    const { x, y } = this.pet.pos;
-    if (Math.round(x) !== Math.round(before.x) || Math.round(y) !== Math.round(before.y)) w.setPosition(Math.round(x), Math.round(y));
-    this.push();
   }
 
   private async onSegment(samples: Float32Array, test = false): Promise<void> {
@@ -375,30 +405,43 @@ export class DeskDelfi {
       return;
     }
     const task = spoken.forTask();
+    // 주변 소리·영상 속 말로 일이 맡겨지지 않게, 델피를 눌러 확인해야 맡긴다
+    this.pending = { task, until: now + CONFIRM_MS };
+    this.say(`“${task.length > 40 ? `${task.slice(0, 40)}…` : task}” 맡길까요? 저를 누르면 맡겨요.`, CONFIRM_MS);
+  }
+
+  /** 확인을 기다리는 일이 있으면 맡긴다. 맡길 것이 없었으면 false */
+  private submitPending(): boolean {
+    const pending = this.pending;
+    this.pending = null;
+    if (pending === null || Date.now() > pending.until) return false;
+    const now = Date.now();
+    const task = pending.task;
     const job = this.deps.submit(task);
     this.deps.log(job === null ? '일 맡기기 실패' : `일 맡김 ${job.id}`);
     if (job === null) {
       this.say('지금은 일을 맡을 수 없어요. 저를 눌러 rauha 창을 확인해 주세요.', 7000);
-      return;
+      return true;
     }
     this.lastJob = job.id;
     this.lastFromScreen = false;
     if (this.pet !== null) this.pet = this.pet.working(now);
     this.say(`“${task.length > 40 ? `${task.slice(0, 40)}…` : task}” 맡을게요!`, 6000);
     this.push();
+    return true;
   }
 
   private async listen(samples: Float32Array): Promise<string> {
-    this.thinking = true;
+    this.thinkingCount += 1;
     this.push();
     try {
       const started = Date.now();
       const text = await this.transcriber.transcribe(samples);
       // 말한 내용은 기록에 남기지 않는다(확인용 실행만 글을 남긴다)
-      this.deps.log(`받아씀 ${text.length}자, ${Date.now() - started}ms${process.env['RAUHA_DELFI_FEED'] !== undefined ? `: ${text}` : ''}`);
+      this.deps.log(`받아씀 ${text.length}자, ${Date.now() - started}ms${!app.isPackaged && process.env['RAUHA_DELFI_FEED'] !== undefined ? `: ${text}` : ''}`);
       return text;
     } finally {
-      this.thinking = false;
+      this.thinkingCount -= 1;
       this.push();
     }
   }
@@ -486,7 +529,7 @@ export class DeskDelfi {
       this.introOver = true;
       if (handsOver(chosen)) this.pet = this.pet.say('델피랑 교대했어요! 이제 제가 곁에 있을게요.', now, 4000);
     }
-    const view: PetView = { mode: this.pet.mode, facing: this.pet.facing, bubble: this.pet.bubble(now), thinking: this.thinking, mic: this.micState(), ...lookAt(chosen, this.shownAt, now) };
+    const view: PetView = { mode: this.pet.mode, facing: this.pet.facing, bubble: this.pet.bubble(now), thinking: this.thinkingCount > 0, mic: this.micState(), ...lookAt(chosen, this.shownAt, now) };
     const key = JSON.stringify(view);
     if (!force && key === this.lastView) return;
     this.lastView = key;
@@ -512,7 +555,9 @@ function readJson(file: string): unknown {
 function writeJson(file: string, value: unknown): void {
   try {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(value));
+    const temp = `${file}.tmp`;
+    writeFileSync(temp, JSON.stringify(value));
+    renameSync(temp, file);
   } catch {
     /* 못 적어도 이번 실행은 그대로 간다 */
   }

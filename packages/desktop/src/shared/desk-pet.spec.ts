@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DELFI_LOOK, DeskPet, handsOver, INTRO_MS, lookAt } from './desk-pet.js';
+import { DELFI_LOOK, DeskPet, handsOver, INTRO_MS, lookAt, windowCoord } from './desk-pet.js';
 
 const area = { x: 0, y: 0, width: 1920, height: 1040 };
 const size = { width: 200, height: 150 };
@@ -168,5 +168,31 @@ describe('델피를 다른 모니터로', () => {
     expect(pet.area).toEqual(second);
     expect(pet.mode).toBe('pause');
     expect(pet.pos).toEqual({ x: second.x + second.width - size.width - 40, y: second.y + second.height - size.height });
+  });
+});
+
+describe('창 좌표 보정', () => {
+  const above = { x: 0, y: -1080, width: 1920, height: 1080 };
+
+  it('창 좌표로 쓸 값은 음수 0 이 아닌 0 이다(Electron setPosition 은 -0 을 못 받는다)', () => {
+    expect(Object.is(windowCoord(-0.3), 0)).toBe(true);
+    expect(Object.is(windowCoord(-0), 0)).toBe(true);
+    expect(windowCoord(12.6)).toBe(13);
+    expect(windowCoord(-5.2)).toBe(-5);
+  });
+
+  it('숫자가 아닌 좌표(NaN·Infinity)는 0 으로 보낸다', () => {
+    expect(windowCoord(Number.NaN)).toBe(0);
+    expect(windowCoord(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+
+  it('위로 올려 둔 모니터에서 끌어도 위치는 -0 이 되지 않는다', () => {
+    const pet = DeskPet.enter(area, size, 0).grab(0).moveTo({ x: 100, y: -0 }, 10, above);
+    expect(Object.is(pet.pos.y, -0)).toBe(false);
+  });
+
+  it('끄는 좌표가 NaN 이어도 모니터 안 위치로 보정한다', () => {
+    const pet = DeskPet.enter(area, size, 0).grab(0).moveTo({ x: Number.NaN, y: Number.NaN }, 10, above);
+    expect(pet.pos).toEqual({ x: above.x, y: above.y });
   });
 });

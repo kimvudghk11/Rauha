@@ -2348,7 +2348,7 @@ function startDeskDelfi(): void {
   refreshTray();
   // 확인용: RAUHA_DELFI_FEED=a.wav;b.wav 면 진짜 마이크 대신 그 소리(16kHz 모노)를 차례로 들려준다.
   // RAUHA_DELFI_TRAIN=t1.wav;t2.wav;t3.wav 면 먼저 그 소리로 이름을 녹음한다. 소리마다 델피 창 그림을 데이터 폴더에 남긴다.
-  const feed = process.env['RAUHA_DELFI_FEED'];
+  const feed = app.isPackaged ? undefined : process.env['RAUHA_DELFI_FEED'];
   if (feed !== undefined) {
     const desk = deskDelfi;
     const files = (v: string | undefined) => (v ?? '').split(';').filter((f) => f !== '');

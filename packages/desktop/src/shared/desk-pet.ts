@@ -175,10 +175,16 @@ export class DeskPet {
 
 const round2 = (v: number): number => Math.round(v * 100) / 100;
 
+/** 숫자가 아닌 값(NaN·Infinity)은 fallback 으로, 음수 0 은 0 으로(Electron setPosition 은 -0 을 못 받는다) */
+const finite = (v: number, fallback: number): number => (Number.isFinite(v) ? v : fallback) + 0;
+
+/** 창 좌표로 쓸 정수(NaN·Infinity 는 0, 음수 0 은 0) */
+export const windowCoord = (v: number): number => finite(Math.round(v), 0);
+
 function clampTo(area: PetArea, size: PetSize, p: PetPoint): PetPoint {
   return {
-    x: Math.min(Math.max(p.x, area.x), area.x + Math.max(0, area.width - size.width)),
-    y: Math.min(Math.max(p.y, area.y), area.y + Math.max(0, area.height - size.height)),
+    x: finite(Math.min(Math.max(finite(p.x, area.x), area.x), area.x + Math.max(0, area.width - size.width)), area.x),
+    y: finite(Math.min(Math.max(finite(p.y, area.y), area.y), area.y + Math.max(0, area.height - size.height)), area.y),
   };
 }
 
