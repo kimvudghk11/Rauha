@@ -158,7 +158,10 @@ export function runWizard(api: WizardApi): Promise<void> {
         veil.remove();
         resolve();
       });
-      box.replaceChildren(el('b', undefined, '3/3 · Claude account to use'), el('p', undefined, 'Choose the account to use. If you are not logged in yet, use the button below to log in in your browser. Tokens are never read.'), select, ...(api.auth === undefined ? [] : [createLoginControl(api.auth).root]), row(prev, done));
+      const login = api.auth === undefined ? null : createLoginControl(api.auth);
+      // 로그인은 "지금 저장된 계정"의 폴더로 한다. 고른 계정을 바로 저장하고 로그인 상태를 다시 읽어야 고른 계정으로 로그인된다.
+      select.addEventListener('change', () => void api.update({ account: select.value === '' ? null : select.value }).then(() => login?.refresh()));
+      box.replaceChildren(el('b', undefined, '3/3 · Claude account to use'), el('p', undefined, 'Choose the account to use. If you are not logged in yet, use the button below to log in in your browser. Tokens are never read.'), select, ...(login === null ? [] : [login.root]), row(prev, done));
       focusFirst(select);
     };
     folderStep();
