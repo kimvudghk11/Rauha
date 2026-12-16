@@ -2335,6 +2335,12 @@ function startDeskDelfi(): void {
       const n = Number(testDisplay(process.env));
       return (Number.isInteger(n) && n >= 1 ? all[n - 1] : undefined) ?? all[0]!;
     },
+    areaAt: (point) => screen.getDisplayNearestPoint({ x: Math.round(point.x), y: Math.round(point.y) }).workArea,
+    nextArea: (current) => {
+      const all = workAreas();
+      const i = all.findIndex((a) => a.x === current.x && a.y === current.y && a.width === current.width && a.height === current.height);
+      return all[(i + 1) % all.length] ?? current;
+    },
   });
   deskDelfi.register(ipcMain);
   registerQuickIpc();

@@ -87,10 +87,10 @@ export class DeskPet {
     return this.with({ mode: 'held', target: null, until: now + HELD_MAX_MS, at: now });
   }
 
-  /** 끌려가는 동안 새 자리로(화면 안으로 보정) */
-  moveTo(pos: PetPoint, now: number): DeskPet {
+  /** 끌려가는 동안 새 자리로(화면 안으로 보정). area 를 주면 그 모니터로 옮겨 가서 거기서 돌아다닌다 */
+  moveTo(pos: PetPoint, now: number, area: PetArea = this.area): DeskPet {
     if (this.mode !== 'held') return this;
-    return this.with({ pos: clampTo(this.area, this.size, pos), at: now });
+    return new DeskPet(area, this.size, clampTo(area, this.size, pos), this.target, this.mode, this.facing, this.until, now, this.speech);
   }
 
   /** 놓았다: 잠깐 투덜대다가(찡그림) 다시 돌아다닌다 */
@@ -118,6 +118,12 @@ export class DeskPet {
   within(area: PetArea): DeskPet {
     const target = this.target === null ? null : clampTo(area, this.size, this.target);
     return new DeskPet(area, this.size, clampTo(area, this.size, this.pos), target, this.mode, this.facing, this.until, this.at, this.speech);
+  }
+
+  /** 다른 모니터로 보낸다: 그 모니터 오른쪽 아래에 내려서 거기서 쉰다 */
+  sentTo(area: PetArea, now: number): DeskPet {
+    const pos = { x: area.x + area.width - this.size.width - 40, y: area.y + area.height - this.size.height };
+    return new DeskPet(area, this.size, clampTo(area, this.size, pos), null, 'pause', this.facing, now + 4000, now, this.speech);
   }
 
   get moving(): boolean {
