@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 2026-12-16 신규 서비스 오픈용 설계 문서 추가
+
+- `docs/design/` 에 rauha 1.0 아키텍처(`rauha-1.0-architecture.md`, `architecture/` 의 AWS 구성도 html·svg·png), MCP 게이트웨이 재설계안(`mcp-gateway-redesign-plan.md`), MCP 플러그인안(`mcp-plugin-plan.md`)을 추가했다. 코드 변경 없음, 새 릴리스 버전 없음(문서만이라 빌드가 돌지 않는다).
+
 ## 2026-12-16 v0.3.41 배포
 
 - `packages/desktop/package.json` 0.3.40 → 0.3.41 한 줄만 올렸다. 바탕화면 델피 움직임 프레임(걷기 8장, 기지개·폴짝·손 흔들기 16장, 두리번 8장)이 들어간다.
