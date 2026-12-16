@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resetText } from './settings-view.js';
+import { endSpace, resetText } from './settings-view.js';
 
 describe('resetText', () => {
   const now = new Date('2026-11-09T09:00:00');
@@ -16,4 +16,9 @@ describe('resetText', () => {
     expect(resetText(null, now)).toBe('');
     expect(resetText('아무 글', now)).toBe('');
   });
+});
+
+describe('endSpace', () => {
+  it('마지막 칸이 화면보다 짧으면 그 차이만큼 비운다', () => expect(endSpace(700, 200)).toBe(500));
+  it('마지막 칸이 화면보다 길면 비우지 않는다', () => expect(endSpace(300, 800)).toBe(0));
 });

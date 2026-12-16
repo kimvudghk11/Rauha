@@ -83,6 +83,11 @@ export function limitBar(label: string, w: UsageWindowView | null): HTMLElement 
  * 설정 화면 틀: 왼쪽 칸 목록 | 오른쪽 칸들(폭 제한). 칸 목록을 누르면 그 칸으로 스크롤하고, 스크롤하면 보고 있는 칸에 불이 들어온다.
  * 넓은 창에서 라벨과 오른쪽 끝 선택칸이 1000px 넘게 떨어져 줄을 따라 읽기 어려웠다. 좁은 창(s/xs)에서는 목록을 숨긴다(CSS).
  */
+/** 마지막 칸이 짧아도 맨 위까지 올라올 수 있게 칸들 아래에 둘 빈 자리(px). 이게 없으면 아래쪽 칸 이름을 눌러도 그 칸이 위에 닿지 못한다 */
+export function endSpace(viewportHeight: number, lastPaneHeight: number): number {
+  return Math.max(0, Math.round(viewportHeight - lastPaneHeight));
+}
+
 export function withSectionNav(page: DocumentFragment, scroller: HTMLElement): DocumentFragment {
   const panes = [...page.children].filter((n): n is HTMLElement => n instanceof HTMLElement && n.classList.contains('sec'));
   if (panes.length < 2) return page;
@@ -107,12 +112,17 @@ export function withSectionNav(page: DocumentFragment, scroller: HTMLElement): D
     panes.forEach((p, i) => {
       if (p.getBoundingClientRect().top <= top) on = i;
     });
-    // 맨 아래까지 내리면 마지막 칸(짧아서 위에 닿지 못하는 칸)에 불을 켠다
-    if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) on = panes.length - 1;
     items.forEach((b, i) => b.classList.toggle('on', i === on));
+    // 목록이 창보다 길면 목록 안에서도 지금 칸이 보이게 한다
+    const cur = items[on];
+    if (cur !== undefined && (cur.offsetTop < nav.scrollTop || cur.offsetTop + cur.offsetHeight > nav.scrollTop + nav.clientHeight)) nav.scrollTop = cur.offsetTop - nav.clientHeight / 2;
   };
+  const space = (): void => {
+    col.style.paddingBottom = `${endSpace(scroller.clientHeight, panes[panes.length - 1]!.offsetHeight)}px`;
+  };
+  new ResizeObserver(() => (space(), mark())).observe(scroller);
   scroller.onscroll = mark;
-  requestAnimationFrame(mark);
+  requestAnimationFrame(() => (space(), mark()));
   return page;
 }
 
