@@ -5,8 +5,9 @@
 import type { PetBridge, PetView } from '../shared/desk-pet-ipc.js';
 import { SpeechGate, toSixteenK } from '../shared/voice/speech-gate.js';
 import { isDragMove } from '../shared/pet-drag.js';
-import { CHARACTER_ROLES, useCharacterSet, type CharacterRole, type CharacterState } from './characters.js';
-import { pixelArt } from './pixel-art.js';
+import { CHARACTER_ROLES, spriteFor, useCharacterSet, type CharacterRole, type CharacterState } from './characters.js';
+import { paintShapedRows, pixelArt } from './pixel-art.js';
+import { frameAt, gestureDelay, pickGesture, PET_CLIPS, shapeRows, type PetClipId, type PetFrame } from './pet-anim.js';
 
 declare global {
   interface Window {
@@ -64,11 +65,43 @@ function stateOf(v: PetView): CharacterState {
   }
 }
 
+/** 쉬는 동안 가끔 하는 몸짓: 시작한 걸음과 다음 몸짓의 걸음 */
+let gesture: { id: PetClipId; from: number } | null = null;
+let nextGesture = gestureDelay(Math.random);
+
+/** 지금 그릴 움직임 프레임(없으면 null: 기존 그림 그대로). 걷기는 8장, 몸짓은 8장·16장이다 */
+function currentFrame(): PetFrame | null {
+  if (view.mode === 'roam' && !view.thinking) {
+    gesture = null;
+    return frameAt(PET_CLIPS.walk, tick);
+  }
+  if (view.mode !== 'pause' || view.thinking || view.bubble !== null) {
+    gesture = null;
+    return null;
+  }
+  if (gesture === null && tick >= nextGesture) gesture = { id: pickGesture(Math.random), from: tick };
+  if (gesture === null) return null;
+  const c = PET_CLIPS[gesture.id];
+  if (tick - gesture.from >= c.length) {
+    gesture = null;
+    nextGesture = tick + gestureDelay(Math.random);
+    return null;
+  }
+  return c[tick - gesture.from]!;
+}
+
 function draw(): void {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  // 걸을 때는 한 걸음마다 살짝 통통 튄다
-  const bob = view.mode === 'roam' && (tick >> 1) % 2 === 1 ? -1 : 0;
-  pixelArt.draw(ctx, role, stateOf(view), tick, { x: cellX, y: cellY + bob, scale: SCALE, flip: view.facing === 'right', seed: 0 });
+  const facingRight = view.facing === 'right';
+  const f = currentFrame();
+  if (f === null) {
+    pixelArt.draw(ctx, role, stateOf(view), tick, { x: cellX, y: cellY, scale: SCALE, flip: facingRight, seed: 0 });
+    return;
+  }
+  const sprite = spriteFor(role);
+  const rows = shapeRows(sprite.frames[f.face] ?? sprite.frames[0]!, f);
+  // 발은 바닥(cellY + ch)에 붙고, 늘면 머리가 위로, 누르면 아래로 간다
+  paintShapedRows(ctx, sprite, rows, cellX, cellY + ch - rows.length + f.dy, cellY + ch, -f.dy, SCALE, facingRight !== f.flip);
 }
 
 setInterval(() => {
