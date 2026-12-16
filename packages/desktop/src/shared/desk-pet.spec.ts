@@ -144,3 +144,29 @@ describe('바탕화면에 나올 때 델피가 먼저 나온다', () => {
     expect(handsOver(DELFI_LOOK)).toBe(false);
   });
 });
+
+describe('델피를 다른 모니터로', () => {
+  const second = { x: 1920, y: 0, width: 1280, height: 1000 };
+
+  it('집어 올려 다른 모니터로 끌면 그 모니터 안에서 돌아다닌다', () => {
+    let pet = DeskPet.enter(area, size, 0).grab(0);
+    pet = pet.moveTo({ x: 2500, y: 300 }, 10, second);
+    expect(pet.area).toEqual(second);
+    expect(pet.pos).toEqual({ x: 2500, y: 300 });
+    pet = pet.drop(20).step(60_000, fixed(0.9));
+    expect(pet.pos.x).toBeGreaterThanOrEqual(second.x);
+  });
+
+  it('끌 때 모니터를 주지 않으면 원래 모니터에 머문다', () => {
+    const pet = DeskPet.enter(area, size, 0).grab(0).moveTo({ x: 5000, y: 300 }, 10);
+    expect(pet.area).toEqual(area);
+    expect(pet.pos.x).toBe(area.width - size.width);
+  });
+
+  it('다른 모니터로 보내면 그 모니터 오른쪽 아래에 내려 쉰다', () => {
+    const pet = DeskPet.enter(area, size, 0).sentTo(second, 100);
+    expect(pet.area).toEqual(second);
+    expect(pet.mode).toBe('pause');
+    expect(pet.pos).toEqual({ x: second.x + second.width - size.width - 40, y: second.y + second.height - size.height });
+  });
+});

@@ -37,6 +37,10 @@ export interface DeskDelfiDeps {
   log(text: string): void;
   /** 돌아다닐 화면(작업표시줄을 뺀 영역). 평소엔 주 모니터 */
   area(): { x: number; y: number; width: number; height: number };
+  /** 그 점이 있는 모니터의 작업 영역(끌어서 다른 모니터로 옮길 때, 모니터가 바뀔 때) */
+  areaAt(point: { x: number; y: number }): { x: number; y: number; width: number; height: number };
+  /** 주어진 영역 다음 모니터의 작업 영역(모니터가 하나면 그대로) */
+  nextArea(current: { x: number; y: number; width: number; height: number }): { x: number; y: number; width: number; height: number };
   /** 지금 캐릭터 테마와 바탕화면에 세울 역할(설정에서 읽는다) */
   look(): { readonly characterSet: string; readonly role: string };
   /** 보이기·마이크 설정이 바뀌었을 때(알림 영역 메뉴 다시 그리기) */
@@ -269,8 +273,17 @@ export class DeskDelfi {
   }
 
   private readonly onDisplay = (): void => {
-    if (this.pet !== null) this.pet = this.pet.within(this.deps.area());
+    if (this.pet === null) return;
+    const { pos, size } = this.pet;
+    this.pet = this.pet.within(this.deps.areaAt({ x: pos.x + size.width / 2, y: pos.y + size.height / 2 }));
   };
+
+  /** 다음 모니터로 보낸다 */
+  sendToNextDisplay(): void {
+    if (this.pet === null) return;
+    this.pet = this.pet.sentTo(this.deps.nextArea(this.pet.area), Date.now());
+    this.push(true);
+  }
 
   /** 설정에서 테마나 바탕화면 캐릭터가 바뀌었을 때 */
   refreshLook(): void {
@@ -299,7 +312,7 @@ export class DeskDelfi {
     const before = this.pet.pos;
     if (this.grab !== null) {
       const cursor = screen.getCursorScreenPoint();
-      this.pet = this.pet.moveTo({ x: cursor.x - this.grab.dx, y: cursor.y - this.grab.dy }, Date.now());
+      this.pet = this.pet.moveTo({ x: cursor.x - this.grab.dx, y: cursor.y - this.grab.dy }, Date.now(), this.deps.areaAt(cursor));
     }
     this.pet = this.pet.step(Date.now(), Math.random);
     if (this.pet.mode !== 'held') this.grab = null;
@@ -444,6 +457,7 @@ export class DeskDelfi {
       { label: this.meetingBusy ? '"델피~" 듣기 (회의 중 쉼)' : '"델피~" 듣기 (마이크)', type: 'checkbox', checked: this.prefs.mic, enabled: !this.meetingBusy, click: () => this.setMic(!this.prefs.mic) },
       { label: this.templates.ready ? '내 목소리로 이름 다시 알려 주기' : '내 목소리로 이름 알려 주기', click: () => this.startTraining() },
       { type: 'separator' },
+      { label: '다른 모니터로 보내기', click: () => this.sendToNextDisplay() },
       { label: '바탕화면 델피 숨기기', click: () => this.hide() },
     ]).popup({ window: w });
   }
