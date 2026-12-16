@@ -1,8 +1,10 @@
 # Rauha 도구·팀을 회사 Claude(VS Code 확장)에서 쓰는 계획안
 
-2026-12-15 개정(2판) · 문서만 작성(구현·커밋 없음). 아래 사실은 코드를 읽거나 로컬에서 직접 돌려 확인한 것이고 확인 방법을 적었다. 직접 돌려 보지 못한 것은 "공식 문서 기준" 또는 "모름"으로 따로 표시했다.
+2026-12-15 처음 작성, 2026-12-16 4판 · 문서만 작성(구현 없음). 아래 사실은 코드를 읽거나 로컬에서 직접 돌려 확인한 것이고 확인 방법을 적었다. 직접 돌려 보지 못한 것은 "공식 문서 기준" 또는 "모름"으로 따로 표시했다.
 
 3판(같은 날 오후): 2판에서 "모름"이던 항목을 직접 시험해 닫았다. 실제 Rauha 코드로 11개 도구 서버를 번들해 Claude 바이너리에 붙여 서브에이전트 호출까지 확인했다(2-7). 시험에서 틀린 것도 나왔다: 플러그인 `settings.json` 의 허용은 적용되지 않았고, 하이픈 이름은 하이픈이 그대로 남는다. 아직 이 PC 에서 확인할 수 없는 것은 6절에 남겼다.
+
+4판(2026-12-16): 사업용 기준 검토로 네 가지를 보탰다. (1) SessionStart 훅을 `cat` 대신 `node` 로 써서 Windows 에서도 돌게 함(3-3). (2) 데스크톱이 설치된 PC 에서는 Node 없이 앱 실행 파일로 서버를 띄우는 길(6절). (3) 회사 계정에서 쓸 수 없는 모델이 있을 때의 처리(3-3). (4) 인증은 플러그인이 다루지 않음을 Anthropic 약관과 대조해 명시(3-5). 서버·게이트웨이 전체 그림은 `mcp-gateway-redesign-plan.md` 2판.
 
 1판에서 바뀐 것(2판): (1) 데스크톱 파일을 "그냥 가져다 쓴다"는 판단이 틀렸음을 번들 시험으로 확인하고 해결 방법을 확정했다. (2) 플러그인으로는 팀장 지침을 항상 켜 둘 수 없음을 확인하고 대안을 시험했다. (3) 열려 있던 결정을 권장안으로 정했다. (4) 도구별 입력, 오류, 시험, 위험, 완료 기준을 추가했다.
 
@@ -34,7 +36,7 @@
 
 - 도구 17개가 `packages/core/src/orchestration/infrastructure/workspace-mcp.ts` 에 있다. `createSdkMcpServer` 로 앱 안에서 만드는 인프로세스 서버다(`:264`). VS Code 확장은 여기 붙을 수 없으므로 별도 stdio 서버가 필요하다.
 - 처리 함수 `workspaceToolHandlers(facts, seen)`(`:82`)와 입력 스펙 `SPECS`(`:225`)는 같은 파일 안에서만 쓰이고 `packages/core/src/index.ts` 에서 export 되지 않는다. 같은 파일이 `@anthropic-ai/claude-agent-sdk` 를 import 하므로(`:1`) 이 파일을 그대로 가져가면 SDK 가 딸려 온다. 핸들러·스펙을 SDK 와 무관한 파일로 나눠야 한다.
-- 도구가 읽는 사실은 `WorkspaceFacts` 인터페이스(`application/workspace-facts.ts:12`) 뒤에 있고, 선택 항목이 없으면 그 도구는 자동으로 안 붙는다(`workspace-mcp.ts:121-217` 의 `if (x !== undefined)`). 구현은 데스크톱 파일들이고 `packages/desktop/src/main/team/compose.ts:229-251` 에서 조립한다.
+- 도구가 읽는 사실은 `WorkspaceFacts` 인터페이스(`application/workspace-facts.ts:12`) 뒤에 있고, 선택 항목이 없으면 그 도구는 자동으로 안 붙는다(`workspace-mcp.ts:122-207` 의 `if (x !== undefined)`). 구현은 데스크톱 파일들이고 `packages/desktop/src/main/team/compose.ts:229-251` 에서 조립한다.
 
 | 도구 | 사실 구현(desktop/src/main) | 앱 밖에서도 되나 |
 |---|---|---|
@@ -44,7 +46,7 @@
 | dependencies | `git/manifests.ts` | 된다 |
 | read_spreadsheet | `files/spreadsheet.ts`(+ `loadSecretPolicy`) | 된다 |
 | ci_runs, ci_log | `github/ci-facts.ts`, `github/actions-client.ts` | 된다. `gh auth token` 으로 토큰을 읽고 api.github.com 을 호출한다. gh 가 없거나 로그인 전이면 비로그인(시간당 60회) 상태로 동작하고 `signedIn:false` 를 돌려준다 |
-| 레포 찾기 | core `discoverRepos`(`workspace/infrastructure/discover-repos.ts:59`) | 된다 |
+| 레포 찾기 | core `discoverRepos`(`workspace/infrastructure/discover-repos.ts:55`) | 된다 |
 
 앱 전용이라 회사용에서 뺀다: todo_list(할 일 탭), past_work(기억 저장소), company_notes(회사 장부), add_todo·remember·keep_rule(앱에 쓰기). 역할별 접근도 같은 기준이다: 지배인이 아닌 역할은 쓰기 도구 3개를 못 받는다(`domain/workspace-tools.ts:44-45`). 그래서 회사용 서버는 읽기 도구 11개다.
 
@@ -133,7 +135,7 @@ rauha/
 ├── .claude-plugin/plugin.json      # name: rauha, mcpServers.rauha → ${CLAUDE_PLUGIN_ROOT}/server/rauha-mcp.mjs
 ├── server/rauha-mcp.mjs            # 번들(생성물)
 ├── agents/*.md                     # 팀원 8개(생성물)
-├── hooks/hooks.json                # SessionStart: brief.md 를 stdout 으로 → 팀장 지침
+├── hooks/hooks.json                # SessionStart: node 로 brief.md 를 stdout 으로 → 팀장 지침
 └── brief.md                        # 팀장 지침(생성물, crewBrief 원문 변환)
 ```
 
@@ -141,10 +143,16 @@ rauha/
 - `agents/*.md`: `crewAgents()` 결과를 변환하는 스크립트가 쓴다(손 복사 금지). 팀원 8개: surveyor, implementer, tester, reviewer, debugger, designer, writer, securitychecker. 변환 항목은 `name`, `description`, `model`(전체 ID), `effort`, `maxTurns`, `tools`, prompt 본문.
 - **허용은 플러그인이 줄 수 없다**(2-1 시험: 플러그인 `settings.json` 은 안 먹음). 그래서 설치 안내에 허용 한 줄을 넣는다. 먹는 것으로 확인한 위치는 `.claude/settings.local.json`(프로젝트, 개인 것)이다: `{"permissions":{"allow":["mcp__plugin_rauha_rauha__*"]}}`. 사용자 전체 설정(`~/.claude/settings.json`)에 두는 안은 이 PC 의 설정을 건드리지 않으려고 시험하지 않았다. 첫 호출 때 뜨는 권한 창에서 "항상 허용"을 고르는 방법도 있으나 그 창이 서브에이전트 호출에도 뜨는지는 대화형 확장에서 시험하지 못했다. 설치 안내와 시범(4단계 6번)에서 확인한다.
 - 서브에이전트 정의에는 `mcpServers`·`hooks`·`permissionMode` 를 쓰지 않는다(플러그인에서는 무시됨).
+- **훅 명령은 `node` 로 쓴다(4판).** 3판 시험의 `cat "${CLAUDE_PLUGIN_ROOT}/brief.md"` 는 macOS 에서만 돌렸다. Windows 에서 훅이 어떤 셸로 도는지 확인하지 않았으므로 셸 명령에 기대지 않는다. 서버가 어차피 Node 를 요구하므로 `node "${CLAUDE_PLUGIN_ROOT}/hooks/brief.mjs"`(brief.md 를 읽어 stdout 으로 쓰는 몇 줄)로 바꾼다. Windows 에서 경로에 공백이 있을 때 따옴표 처리는 6단계 시범에서 확인한다 [미확인].
+- **모델 등급(4판).** 팀원 정의는 `MODEL_ID` 의 전체 ID 를 쓴다(`domain/team.ts:19`). 회사 플랜에서 막힌 모델이 있으면 서브에이전트가 실패한다. 생성 스크립트에 "등급 → 모델" 덮어쓰기 표를 두고 기본은 Rauha 값, 회사 배포판은 그 표로 바꾼다. 막힌 모델을 불렀을 때 오류가 어떻게 보이는지는 시범에서 확인한다 [미확인].
 
 ### 3-4. 규칙(RULES.md)
 
 프로젝트 또는 사용자 `CLAUDE.md` 에 `@import` 한 곳만 둔다. 서브에이전트도 받는 것은 2-1 에서 확인했다. Rauha 앱의 `keep_rule` 과 겹쳐 이중 로드되는 문제는 VS Code 쪽에는 `keep_rule` 이 없어 생기지 않는다.
+
+### 3-5. 인증은 플러그인이 다루지 않는다 (4판)
+
+회사 사람들은 VS Code 확장에 각자 Claude 계정으로 로그인한다. 플러그인은 그 세션 안에서 도구·서브에이전트·훅만 더하고 Claude 자격 증명을 읽거나 넘기지 않는다. Anthropic 약관의 "developers may not collect, store, or intermediate Claude.ai credentials or session tokens"(code.claude.com/docs/en/legal-and-compliance)에 걸리지 않는 구조다. 서버가 GitHub 에 쓰는 토큰은 사용자 PC 의 `gh auth token` 이고 서버 프로세스 밖으로 내보내지 않는다(3-2 보안).
 
 ## 4. 단계와 통과 조건
 
@@ -172,7 +180,7 @@ rauha/
 
 이 PC(macOS)에서 닫은 것은 2절에 적었다. 아래는 이 PC 에서 확인할 수 없는 것이다.
 
-- **회사 PC 의 Node.** 서버는 `node` 로 실행하고 Node 22 이상이 필요하다(`package.json` engines). 이 PC 는 22.22.0 으로 돌았다. 회사 PC 에 Node 가 PATH 에 있는지는 이 PC 에서 알 수 없다. 없으면 서버가 안 뜬다(플러그인 MCP 연결 상태가 `failed` 로 보인다). 설치 안내 첫 줄을 `node -v` 확인으로 한다. 안 되는 PC 가 많으면 단일 실행 파일(`node --experimental-sea-config`)을 쓰는데, OS 별로 따로 만들어야 하고 이 PC 에서는 macOS 것만 만들 수 있다.
+- **회사 PC 의 Node.** 서버는 `node` 로 실행하고 Node 22 이상이 필요하다(`package.json` engines). 이 PC 는 22.22.0 으로 돌았다. 회사 PC 에 Node 가 PATH 에 있는지는 이 PC 에서 알 수 없다. 없으면 서버가 안 뜬다(플러그인 MCP 연결 상태가 `failed` 로 보인다). 설치 안내 첫 줄을 `node -v` 확인으로 한다. **Rauha 데스크톱이 설치된 PC 에서는 Node 없이 띄울 수 있다(4판):** 앱 실행 파일을 `ELECTRON_RUN_AS_NODE=1` 로 실행하면 Node 처럼 스크립트를 돈다. 데스크톱이 이미 이 방식으로 자식 프로세스를 띄운다(`main/db/sqlite-runner.ts:21,41`, `main/auth/claude-login.ts` 는 반대로 이 값을 지운다). 다만 기존 쓰임은 `-e` 로 코드를 넘겨 "asar 안에서도 된다"고 적혀 있다(`main/db/sqlite-child.ts:5`). 파일인 `rauha-mcp.mjs` 는 asar 밖에 풀어 두는 설정(`asarUnpack`)이 필요할 수 있다. 이 방식으로 `rauha-mcp.mjs` 를 돌린 시험은 아직 없다 [미확인]. 플러그인 쪽 `command` 를 OS 별 앱 경로로 둘지는 이 시험 뒤 정한다. 데스크톱이 없고 Node 도 없는 PC 가 많으면 단일 실행 파일(`node --experimental-sea-config`)을 쓰는데, OS 별로 따로 만들어야 하고 이 PC 에서는 macOS 것만 만들 수 있다.
 - **Windows.** 사실 구현이 `git` 을 `execFile` 로 실행한다(`git-run.ts:30`)고 `windowsHide: true`(`:32`)가 있어 Windows 를 고려한 코드지만, 실행은 macOS 에서만 했다. 회사 OS 에서 6단계 시범으로 확인한다.
 - **확장 화면에서의 권한 창.** Claude 바이너리와 확장의 입력 방식(`stream-json`)으로는 확인했지만, 확장 UI 의 권한 창이 서브에이전트의 MCP 호출에도 뜨고 "항상 허용"이 저장되는지는 UI 를 사람이 눌러 봐야 한다.
 - **공유 `.claude/settings.json` 허용.** 시험 폴더에서는 안 먹었고 이유를 확인하지 못했다. 이 방식에 기대지 않고 `settings.local.json` 안내로 간다.

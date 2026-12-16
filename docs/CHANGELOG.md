@@ -1,5 +1,12 @@
 # 변경 이력
 
+## 2026-12-16 MCP·게이트웨이 설계 문서를 사업용 기준으로 다시 검증(2판)
+
+- `mcp-gateway-redesign-plan.md` 2판, `rauha-1.0-architecture.md` 2판, `mcp-plugin-plan.md` 4판. 코드 변경 없음.
+- 검증 네 번: (1) 문서의 코드 위치를 지금 코드와 대조, (2) Anthropic 약관·MCP 인증 규격·Spring AI 문서 원문 확인, (3) 세 문서끼리 대조, (4) 맥락 없는 검토자가 처음부터 다시 읽고 코드 대조.
+- 큰 변경: 사업 제약(Anthropic 약관: 자격 증명 중개 금지, Claude 사용량 재판매 금지, 구독 로그인 경로는 서면 확인 D0), BYOK 키 추가와 키가 사용자 프로젝트로 새는 두 길, 원격 MCP 는 1.0 제외(열 때 OAuth 2.1·RFC 9728), 원격 승인 상태 기계(ack 재전송·재시작·로컬 승리 보고), 폰 승인 차단 기준을 가드 판정(`firm`)으로, 1판의 S2 삭제, 받는 폰별 암호문·결정 서명 범위·보존 기간, 코드 서명·공증 계획, 유료 범위(D13).
+- 1판의 틀린 점: `allow-always` 는 영구 허용이 아니라 이번 실행 동안만, 승인에는 기한이 없음, `risk` 는 가드 판정이 아니라 모델이 적는 메모, `Approvals` 는 `compose.ts` 가 아니라 `main.ts:311` 에서 생성, 목표 "앱이 꺼져 있을 때 폰 승인"은 구조상 불가.
+
 ## 2026-12-16 신규 서비스 오픈용 설계 문서 추가
 
 - `docs/design/` 에 rauha 1.0 아키텍처(`rauha-1.0-architecture.md`, `architecture/` 의 AWS 구성도 html·svg·png), MCP 게이트웨이 재설계안(`mcp-gateway-redesign-plan.md`), MCP 플러그인안(`mcp-plugin-plan.md`)을 추가했다. 코드 변경 없음, 새 릴리스 버전 없음(문서만이라 빌드가 돌지 않는다).
