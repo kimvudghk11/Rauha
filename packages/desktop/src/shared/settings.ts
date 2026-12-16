@@ -4,6 +4,7 @@ import { parseAutoSaveMode, type AutoSaveMode } from './auto-save.js';
 import { ModelNames, ModelSettingsDto, type ModelTier } from '@rauha/core/jobs';
 import { CHARACTER_SET_IDS, DEFAULT_CHARACTER_SET, toCharacterSetId, type CharacterSetId } from './character-set-ids.js';
 import { GitAccounts, type GitAccount } from './my-work.js';
+import { DEFAULT_LOCALE, parseLocale, type Locale } from './i18n.js';
 
 /** 알림을 켜고 끄는 항목. 단계 넘어감은 기본 꺼짐이다. */
 export interface NotifySettings {
@@ -24,6 +25,8 @@ export interface Settings {
   readonly folderApproved: boolean;
   /** 쓸 계정(프로필 이름). null이면 폴더 규칙에 맡긴다 */
   readonly account: string | null;
+  /** 화면 언어(영어·한국어). 모르는 값은 영어 */
+  readonly language: Locale;
   /** 채팅 배치: A 나란히, B 위아래, C 에이전트 창(왼쪽 목록 + 가운데) */
   readonly layout: 'A' | 'B' | 'C';
   /** 동시에 돌 작업 수(1~6). 바꾸면 다음 실행부터 적용된다. */
@@ -93,6 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   workFolder: null,
   folderApproved: false,
   account: null,
+  language: DEFAULT_LOCALE,
   // 새로 설치하면 에이전트 창(2026-11-23 사용자 요청: "agents window 느낌"). 전에 고른 A·B 는 그대로
   layout: 'C',
   concurrency: DEFAULT_CONCURRENCY,
@@ -161,6 +165,7 @@ export function parseSettings(input: unknown): Settings {
     workFolder: text(input['workFolder']),
     folderApproved: bool(input['folderApproved'], false),
     account: text(input['account']),
+    language: parseLocale(input['language']),
     layout: input['layout'] === 'B' ? 'B' : input['layout'] === 'A' ? 'A' : 'C',
     concurrency: Math.min(CONCURRENCY_MAX, Math.max(CONCURRENCY_MIN, rawConcurrency)),
     protectedBranches: branches.length > 0 ? branches : DEFAULT_PROTECTED_BRANCHES,
