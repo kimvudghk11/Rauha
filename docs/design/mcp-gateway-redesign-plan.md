@@ -17,7 +17,8 @@
 
 ## 0. 한 줄 요약
 
-- **사업 착수 전 관문은 Anthropic 약관이다(§1-3).** 공식 문구로는 **배포하는 제품이 Claude 구독 로그인으로 에이전트를 돌리는 것은 사전 승인 없이는 안 된다**(T2). 그래서 배포판의 기본 인증은 사용자 본인 API 키(BYOK)이고, 구독 로그인은 Anthropic 서면 승인을 받을 때만 켠다(D0). rauha 는 Claude 로그인을 중개하지 않고, 값에 Claude 사용량을 넣지 않는다.
+- **rauha 는 무료다.** 사용자에게 AI 비용도 도구 비용도 받지 않고, 수익은 rauha 바깥에서 낸다(D13, 사용자 결정). 그래서 서버 비용은 운영자가 모두 지며, 서버는 최소로 둔다(D15).
+- **약관(§1-3):** 공식 문구상 제3자 제품이 구독 로그인·구독 한도를 제공하는 것은 "사전 승인" 대상이다(T2). rauha 는 무료이고, 수정하지 않은 Claude Code 실행 파일을 그대로 띄우며 토큰을 건드리지 않아 위험이 낮은 회색지대다. 구독 로그인은 기본으로 두고, 사용자 본인 API 키(BYOK)를 선택지로 더한다. Anthropic 에는 여유 있을 때 서면으로 묻는다(D0).
 - **MCP 도구 구현은 한 벌, 실행 경로는 둘이다.** 앱 안(인프로세스)과 앱 밖(stdio 서버)이 같은 core 처리 함수를 부른다. 데스크톱이 자기 도구를 stdio 서버로 바꿔 부르지는 않는다(1판의 S2 삭제, §6).
 - **에이전트 루프(Claude Agent SDK 호출)는 사용자 PC 에서만 돈다.** 서버는 모델을 부르지 않고 Claude 자격 증명을 다루지 않는다.
 - **클라우드는 Spring Boot 게이트웨이 하나다.** 인증, 기기·페어링, 터널, 승인 중계, 푸시를 맡는다. 원격 MCP 입구는 1.0 에서 뺀다(D10).
@@ -41,18 +42,18 @@
 
 ### 1-3. 사업 제약: Anthropic 약관
 
-원문은 §12 [A1]~[A8]. 아래 인용은 원문 그대로다(2026-12-16 다시 열람). 이 절은 법률 자문이 아니라 공식 문구를 보수적으로 읽은 설계 전제다. 유료 출시 전에 Anthropic 서면 답(D0)과, 가능하면 변호사 검토를 받는다.
+원문은 §12 [A1]~[A8]. 아래 인용은 원문 그대로다(2026-12-16 다시 열람). 이 절은 법률 자문이 아니라 공식 문구를 보수적으로 읽은 설계 전제다. 공개 배포·홍보를 크게 넓히기 전에 Anthropic 서면 답(D0)을 받아 두는 것이 좋다.
 
 | # | 원문 | rauha 에 주는 조건 |
 |---|---|---|
 | T1 | "Developers building products or services that interact with Claude's capabilities, including those using the Agent SDK, should use API key authentication through Claude Console or a supported cloud provider." [공식 A1] | 제품의 기본 인증 경로로 **사용자 본인의 API 키(BYOK)** 를 지원해야 한다. 지금 앱은 구독 로그인만 쓴다 [코드 `main/auth/claude-login.ts`] |
-| T2 | "Anthropic does not permit third-party developers to offer Claude.ai login into their own applications, or to route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users." [공식 A1] / "Unless previously approved, Anthropic does not allow third party developers to offer claude.ai login or rate limits for their products, including agents built on the Claude Agent SDK." [공식 A2, 같은 문장이 A7 quickstart 에도 있음] | **지금 앱이 정확히 이 경우다.** rauha 는 배포하는 제품이고, Agent SDK 로 만든 에이전트가 사용자의 구독 사용 한도(rate limits)로 돈다. 로그인 화면이 Anthropic 흐름을 띄운다는 점은 T4 를 지킬 뿐 T2 의 "offer" 를 피하지 못한다. 따라서 **사전 승인 없이는 배포판에서 구독 로그인을 쓸 수 없다**고 보고 설계한다(D0) |
-| T3 | "Nor does it prevent an end user from signing in to the unmodified Claude Code binary with their own Claude subscription" [공식 A1] | 사용자가 **수정하지 않은 Claude Code 실행 파일**에 Anthropic 흐름으로 직접 로그인하는 것은 허용 쪽 근거다. 지금 앱은 앱에 든 실행 파일의 `auth login` 을 띄우고 토큰을 읽지 않는다 [코드 `claude-login.ts` 클래스 주석]. 그러나 이 예외는 "사용자가 Claude Code 를 쓰는 것"을 막지 않는다는 뜻이고, A2·A7 은 "Agent SDK 로 만든 에이전트"를 콕 집어 승인 대상으로 둔다. 구체적인 문구가 일반 예외보다 우선한다고 읽는 것이 안전하다. 2026-12-08 시행 이용 정책도 같은 방향이다(T8). **T3 에 기대어 출시하지 않는다** |
+| T2 | "Anthropic does not permit third-party developers to offer Claude.ai login into their own applications, or to route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users." [공식 A1] / "Unless previously approved, Anthropic does not allow third party developers to offer claude.ai login or rate limits for their products, including agents built on the Claude Agent SDK." [공식 A2, 같은 문장이 A7 quickstart 에도 있음] | **문구상 rauha 가 이 경우에 든다.** 배포하는 제품이고, Agent SDK 로 만든 에이전트가 사용자의 구독 사용 한도(rate limits)로 돈다. 본인 계정으로 로그인한다는 점, 로그인이 Anthropic 흐름이라는 점은 T4 를 지킬 뿐 이 문장을 피하지는 못한다. 이 문장은 유료·무료를 가리지 않는다. 다만 무료이고 공식 실행 파일 방식이라 실제 위험은 낮다(T3, 아래 선례). 위험이 남는 곳은 rauha 가 아니라 사용자의 Claude 계정이다(D0) |
+| T3 | "Nor does it prevent an end user from signing in to the unmodified Claude Code binary with their own Claude subscription" [공식 A1] | 사용자가 **수정하지 않은 Claude Code 실행 파일**에 Anthropic 흐름으로 직접 로그인하는 것은 허용 쪽 근거다. 지금 앱은 앱에 든 실행 파일의 `auth login` 을 띄우고 토큰을 읽지 않는다 [코드 `claude-login.ts` 클래스 주석]. 그러나 이 예외는 "사용자가 Claude Code 를 쓰는 것"을 막지 않는다는 뜻이고, A2·A7 은 "Agent SDK 로 만든 에이전트"를 콕 집어 승인 대상으로 둔다. 구체적인 문구가 일반 예외보다 우선한다고 읽는 것이 보수적이다. 반대쪽 근거도 있다. A3(2026-06-15 갱신)은 "Claude Agent SDK, claude -p, and third-party app usage still draw from your subscription limits" 라고 적어 제3자 앱이 구독으로 도는 것을 전제한다(허락이 아니라 과금 설명). **허용 근거로 단정하지 않되, rauha 가 낮은 위험 쪽에 있는 이유**로 본다 |
 | T4 | "developers may not collect, store, or intermediate Claude.ai credentials or session tokens — sign-in to a Claude account must complete through Anthropic's own flow." [공식 A1] | 서버·모바일·데스크톱 어디서도 Claude 토큰을 읽거나 옮기지 않는다. 이미 지킨다: 프로젝트로 넘기는 환경에서 `CLAUDE_CODE_OAUTH_TOKEN` 을 뺀다 [코드 `project-env.ts:1`], `.credentials.json` 은 비밀 파일로 막는다 [코드 `secret-policy.ts:19`] |
-| T5 | "Customers may not pay for, resell, or intermediate Claude usage on their end users' behalf." [공식 A1] | **가격에 Claude 사용량을 넣지 않는다.** rauha 가 받는 돈은 rauha 자체 기능(게이트웨이·모바일 승인·팀 기능)의 값이다 |
+| T5 | "Customers may not pay for, resell, or intermediate Claude usage on their end users' behalf." [공식 A1] | rauha 는 사용자에게 돈을 받지 않으므로(D13) 이 조항에 걸릴 구조가 없다. 앞으로도 **Claude 사용량을 대신 내 주거나 묶어 파는 구조를 만들지 않는다.** 수익원을 정할 때(rauha 바깥) 이 조항을 다시 본다 |
 | T6 | "The Claude Code binary must not be modified. … customers may not remove, disable, or restrict any authentication method built into it" / "preinstalling or running Claude Code in your products or services … requires agreeing to our Commercial Terms of Service" [공식 A1] | 앱이 Claude Code 실행 파일을 싣고 있으므로 [코드 `desktop/package.json` 의 `@anthropic-ai/claude-agent-sdk` 0.3.296, `electron-builder.yml:54,77` 이 플랫폼별 실행 파일 패키지를 `app.asar.unpacked` 로 복사] 상업 약관(Commercial Terms) 동의가 필요하다. 실행 파일을 고치거나 로그인 방법을 숨기지 않는다. BYOK 화면을 더해도 구독 로그인 방법을 실행 파일에서 없애는 것이 아니라 rauha 화면에서 어느 경로를 쓸지 고르는 것이다 |
 | T7 | "Use of the Claude Agent SDK is governed by Anthropic's Commercial Terms of Service, including when you use it to power products and services that you make available to your own customers and end users" [공식 A2] | 위와 같다 |
-| T8 | 이용 정책(Usage Policy, 2026-12-08 시행): "Resell, proxy, or otherwise provide access to Claude through unauthorized means, including services that route requests through consumer subscriptions" [공식 A6] | 소비자 구독으로 요청을 흘리는 서비스가 금지 예시로 명시됐다. 게이트웨이는 모델 요청을 절대 나르지 않는다(R2). 데스크톱의 구독 로그인 경로도 같은 이유로 승인 전에는 배포판에서 끈다(R1) |
+| T8 | 이용 정책(Usage Policy, 2026-12-08 시행): "Resell, proxy, or otherwise provide access to Claude through unauthorized means, including services that route requests through consumer subscriptions" [공식 A6] | 소비자 구독으로 요청을 흘리는 서비스가 금지 예시로 명시됐다. 게이트웨이는 모델 요청을 절대 나르지 않는다(R2). 데스크톱은 요청을 서버로 흘리지 않고 사용자 PC 의 공식 실행 파일이 직접 Anthropic 에 보낸다. "unauthorized means" 에 드는지는 D0 문의에 넣는다 |
 | T9 | 상업 약관 D.4: "Customer may not and must not attempt to (a) access the Services to build a competing product or service" … "except as expressly approved by Anthropic" [공식 A5, 2025-06-17 시행] | rauha 는 Agent SDK 의 원래 용도(에이전트 제품)지만, 코딩 에이전트 앱이라 Claude Code·Claude 데스크톱과 겹쳐 보일 수 있다. "경쟁 제품"의 범위를 D0 문의에 함께 넣는다. 홍보에서 "Claude Code 대체" 같은 표현을 쓰지 않는다(R3) |
 | T10 | "you can't use the Claude Code or Anthropic names or logos as part of your own product, feature, or company name, in your own logo, or in a way that suggests Anthropic built, endorses, or is partnered with your product" [공식 A1] / 소비자 약관 12조: 사전 서면 허락 없이 이름·로고·상표 사용 금지 [공식 A4] | "Claude 로 동작합니다" 같은 사실 설명은 된다. 앱 화면의 Claude 로고(계정·모델 표시 아이콘 등), 기능 이름에 "Claude" 를 넣는 것은 출시 전 점검한다 [미확인: 화면 전수 점검 안 함] |
 | T11 | 이용 정책 에이전트 항목: 사용자가 만들거나 배포한 에이전트도 이용 정책을 지킬 책임이 있다, 사람이 아닌 AI 와 상호작용하고 있음을 알려야 한다 [공식 A6, 요약] | 회의 비서처럼 rauha 에이전트가 제3자(회의 상대, 메시지 받는 사람)에게 말하거나 글을 보내는 기능은 AI 가 쓴 것임을 드러낸다 |
@@ -60,17 +61,17 @@
 
 참고: 사용자 **본인이** 자기 구독으로 Agent SDK·`claude -p` 를 쓰는 것은 허용되고 구독 한도에서 빠진다 [공식 A3, 2026-06-15 "변경 보류" 이후 그대로]. A1 도 광고된 한도가 "ordinary, individual usage of Claude Code and the Agent SDK" 를 전제한다고 적는다. 즉 **개발자 본인이 자기 PC 에서 rauha 를 돌리는 것**은 문제가 아니고, 문제는 **남에게 배포한 앱이 구독 로그인을 제공하는 것**이다. 2026-10-07 부터 Max·Ultra·Team 플랜에 월 API 크레딧이 포함되고, 연결한 Console 조직의 API 키로 Agent SDK 를 쓸 때 이 크레딧이 쓰인다 [공식 A3]. 즉 고가 플랜 사용자는 BYOK 로 바꿔도 추가 비용 부담이 줄어든다(온보딩 문구에 쓸 수 있다, 출시 직전 재확인).
 
-선례(2차 자료, 참고만): 2026-01 Anthropic 직원이 "Third-party harnesses using Claude subscriptions … are prohibited by our Terms of Service" 라고 공개 발언했고, 2026-02 약관 페이지가 이를 명시하도록 고쳐졌다고 보도됐다 [2차 B1]. 구독으로 도는 제3자 도구 사용자 계정이 사전 통보 없이 제재됐다는 보도도 있다 [2차 B1·B2]. A1 의 "may do so without prior notice" 와 맞는다. **제재 대상은 rauha 가 아니라 rauha 를 쓴 사용자의 Claude 계정**일 수 있다는 점이 사업상 가장 큰 위험이다.
+선례(2차 자료, 참고만): 2026-01 Anthropic 직원이 "Third-party harnesses using Claude subscriptions … are prohibited by our Terms of Service" 라고 공개 발언했고, 2026-02 약관 페이지가 이를 명시하도록 고쳐졌다고 보도됐다 [2차 B1]. 구독으로 도는 제3자 도구 사용자 계정이 사전 통보 없이 제재됐다는 보도도 있다 [2차 B1·B2]. A1 의 "may do so without prior notice" 와 맞는다. 보도된 제재는 구독 토큰을 빼내 자기 하네스에 넣은 도구들이었고, 공식 실행 파일을 그대로 띄우는 GUI 앱이 막혔다는 보도는 찾지 못했다(2026-12-16 검색). 그래도 **제재가 오면 대상은 rauha 가 아니라 rauha 를 쓴 사용자의 Claude 계정**이라는 점이 가장 큰 위험이다.
 
 이 표에서 나오는 설계 규칙:
-- **R1.** 인증 경로는 두 가지를 두되 **배포판 기본값은 (a) 하나**다. (a) BYOK API 키: 사용자가 Claude Console 키(또는 Bedrock 등 클라우드 자격 증명)를 넣는다. 키는 OS 보안 저장소(`safeStorage`)에 둔다. (b) 구독 로그인: 수정하지 않은 실행 파일의 `auth login`. (b) 는 **Anthropic 서면 승인(D0)을 받기 전에는 배포판 빌드에서 꺼 두고**, 개발자 본인용 빌드에서만 켠다(빌드 설정). 지금 공개 배포 중인 버전(v0.3.41)도 구독 로그인만 있으므로, 다음 공개 배포에서 BYOK 를 넣고 구독 로그인 화면에 "승인 전 경로" 고지를 하거나 끄는 것을 P1 에서 정한다.
+- **R1.** 인증 경로는 두 가지다. (a) 구독 로그인(기본): 수정하지 않은 실행 파일의 `auth login`, 지금 그대로. (b) BYOK API 키(선택): 사용자가 Claude Console 키(또는 Bedrock 등 클라우드 자격 증명)를 넣는다. 키는 OS 보안 저장소(`safeStorage`)에 둔다. 로그인 화면에 한 줄로 알린다: 구독으로 쓰면 사용량이 본인 구독 한도에서 빠지고, 계정 정책이 걱정되거나 회사 PC 면 API 키를 쓸 수 있다. D0 답이 "불가"로 오면 (a) 를 끄는 빌드 설정을 미리 둔다.
 - **R1a. BYOK 키가 사용자 프로젝트로 새면 안 된다.** 키가 샐 수 있는 길은 둘이다.
   - (가) **rauha 가 직접 띄우는 프로세스**(Docker·API 서버·git 등): `projectEnv` 로 만든 환경을 쓴다. 이 함수는 `process.env` 에서 `CLAUDE_CODE_OAUTH_TOKEN` 하나만 빼고 `ANTHROPIC_API_KEY` 는 "사용자 앱이 쓸 수 있어" 일부러 남긴다 [코드 `project-env.ts:1-2,8-12`, 호출처 `server-launch.ts:40`, `docker-run.ts:67` 등].
   - (나) **Claude 가 띄우는 Bash·테스트·개발 서버**: Claude Code 프로세스의 환경을 물려받는다. 그 환경은 SDK `env` 옵션이고 지금 `{ ...process.env, ...profile.agentEnv(home) }` 다 [코드 `compose.ts:256`]. `projectEnv` 를 거치지 않는다.
   - 규칙: 키를 **`process.env` 에 넣지 않는다.** 그러면 (가)는 처음부터 새지 않는다. (나)는 SDK `env` 에 키를 넣는 순간 Bash 가 물려받을 수 있으므로, Claude Code 의 `apiKeyHelper` 설정(키를 출력하는 명령)처럼 환경 변수를 쓰지 않는 전달 방식을 쓴다. 이 방식이 실제로 Bash 자식 프로세스에 키를 남기지 않는지, helper 명령 자체가 키를 노출하지 않는지는 P1 에서 `env` 출력과 프로세스 인자 확인으로 검증한다 [미확인].
   - 키를 받는 SDK 호출처는 모두 11곳이다: core `agent-sdk-*.ts` 9개, desktop `api/api-test-model.ts`, `connectors/sdk-connector-probe.ts` [코드]. 한 곳에서 환경을 만들어 모두 쓰게 한다.
 - **R2.** 게이트웨이는 모델 호출·Claude 자격 증명·사용량 정산에 관여하지 않는다. API 에 그런 엔드포인트를 만들지 않는다.
-- **R3.** 요금표와 홍보 문구에 "Claude 포함", "Claude 무제한", "구독 그대로 쓰기", "Claude Code 대체" 같은 표현을 쓰지 않는다. 제품·기능·로고에 Claude·Anthropic 이름이나 로고를 넣지 않는다(T10). 사실 설명("Claude 로 동작")만 쓴다.
+- **R3.** 홍보 문구에 "Claude 무료로", "Claude 무제한", "구독 그대로 쓰기", "Claude Code 대체" 같은 표현을 쓰지 않는다. 제품·기능·로고에 Claude·Anthropic 이름이나 로고를 넣지 않는다(T10). 사실 설명("Claude 로 동작")만 쓴다.
 - **R4.** 약관 원문은 자주 바뀐다(2026 년에만 01·02·04·06·10·12 월 변경 기록). 출시 전과 분기마다 §12 원문을 다시 열람해 이 절을 갱신하고, 열람일을 적는다.
 - 사용량 과금 정책은 바뀐 적이 있다(2026-06-15 변경 보류, 2026-10-07 Max·Ultra·Team 에 API 크레딧 포함) [공식 A3]. 요금 관련 문구는 출시 직전에 원문을 다시 본다.
 
@@ -113,7 +114,7 @@
 - 지금 앱에는 rauha 서버로 보내는 코드가 없다. 업데이트 확인은 GitHub Releases API 조회다 [코드 `shared/app-update.ts:3`].
 
 ### 2-5. 배포
-- electron-builder: mac dmg·zip, win nsis. mac 은 ad-hoc 서명·공증 없음, Windows 는 서명 없음 [코드 `electron-builder.yml`]. **유료 배포에서는 막는 요인이다(§9 P1, D12).**
+- electron-builder: mac dmg·zip, win nsis. mac 은 ad-hoc 서명·공증 없음, Windows 는 서명 없음 [코드 `electron-builder.yml`]. **공개 배포를 넓힐 때 막는 요인이다(§9 P1, D12).**
 - 모바일 관련 코드·문서는 없다 [코드 grep].
 
 ## 3. 결정표
@@ -122,7 +123,7 @@ D0 과 D1 이 정해지기 전에는 §5-3(터널)과 §5-5(암호화)를 확정
 
 | # | 결정 | 선택지 | 추천 | 이유 |
 |---|---|---|---|---|
-| D0 | 구독 로그인 경로를 제품에서 계속 쓰나 | (가) Anthropic 사전 승인 후 유지 (나) BYOK 만 | **(나)로 출시하고, (가)는 승인을 받으면 추가** | 공식 문구(§1-3 T2·T8·T12)상 승인 없이는 불가. A1 이 안내하는 창구(contact sales)로 서면 문의한다. 질문: ① 사용자 PC 에서 도는 Agent SDK 데스크톱 앱이 사용자 본인 구독 로그인(Anthropic 흐름, 토큰 비접촉)을 제공해도 되나 ② 앱에 든 실행 파일 재서명(§9-1)이 "수정"인가 ③ 코딩 에이전트 앱이 D.4 "경쟁 제품"에 드나(T9) |
+| D0 | 구독 로그인 경로를 계속 쓰나 | (가) 유지 + BYOK 선택 (나) BYOK 만 | **(가)** | rauha 는 무료이고 공식 실행 파일 방식이라 위험이 낮다(§1-3 T2·T3). 문구상 승인 대상이므로 A1 이 안내하는 창구(contact sales)로 여유 있을 때 서면 문의하고, "불가" 답이면 (나)로 바꾼다. 질문: ① 사용자 PC 에서 도는 Agent SDK 데스크톱 앱이 사용자 본인 구독 로그인(Anthropic 흐름, 토큰 비접촉)을 제공해도 되나 ② 앱에 든 실행 파일 재서명(§9-1)이 "수정"인가 ③ 코딩 에이전트 앱이 D.4 "경쟁 제품"에 드나(T9) |
 | D1 | 서버가 승인 본문(명령어·경로)을 볼 수 있나 | (가) 평문 (나) E2E | **(나)** | 명령어에 경로·비밀 조각이 섞일 수 있다. 서버가 못 보면 유출 때 피해와 책임이 작다. 대가: 서버 검색 불가, 키 분실 시 다시 페어링 |
 | D2 | 원격 MCP 를 제공한다면 방식 | (가) 레포를 서버로 올려 실행 (나) PC 중계 (다) 제공 안 함 | **(나), 단 1.0 은 (다)** | (가)는 소스 유출 위험이 가장 크다. (나)는 결과가 서버를 평문으로 지나간다(§4-2) |
 | D3 | 서버 DB | PostgreSQL / MySQL | PostgreSQL [제안] | JSONB·조건부 갱신·알림. 구성도(svg)도 RDS PostgreSQL 로 그렸다 |
@@ -131,12 +132,13 @@ D0 과 D1 이 정해지기 전에는 §5-3(터널)과 §5-5(암호화)를 확정
 | D6 | 서버 프레임워크 | Spring MVC / WebFlux | MVC + 가상 스레드(Java 21) | 코드가 단순하다. Spring AI MCP 스타터도 WebMVC 판이 있다 [공식 S1]. 연결 수 실측은 없다 |
 | D7 | 모바일 푸시 | APNs 직접 / SNS Mobile Push 경유 | **SNS 경유(APNs)** [제안] | 사용자 기기가 iPhone. 구성도(SQS → push-worker → SNS → APNs)와 맞춘다. SQS 는 승인 처리와 푸시 발송을 떼어 재시도·DLQ 를 맡는다. Android 를 더할 때 SNS 에 FCM 만 붙인다 |
 | D8 | 데스크톱 재작성 범위 | 전면 / 단계적 | 단계적 | 테스트 6천여 개와 화면을 버릴 이유가 없다 |
-| D9 | 첫 고객 | 개인 개발자 / 회사 팀 | **개인 개발자 구독, 팀은 2단계** [제안] | 1인 개발로 직접 설치(self-host)·SSO 까지 1.0 에 넣기 어렵다. 대신 DB 에 조직 키를 처음부터 둔다(§5-2) |
+| D9 | 첫 사용자 | 개인 개발자 / 회사 팀 | **개인 개발자, 팀 기능은 2단계** [제안] | 1인 개발로 직접 설치(self-host)·SSO 까지 1.0 에 넣기 어렵다. 대신 DB 에 조직 키를 처음부터 둔다(§5-2) |
 | D10 | 원격 MCP 를 1.0 에 넣나 | 넣음 / 뺌 | **뺌** | 인증(OAuth 2.1)·범위 제한·평문 통과 문제를 1.0 에서 다 풀기 어렵다. 로컬 MCP 로 목표 1 은 채운다 |
 | D11 | OAuth 인가 서버 | 직접(Spring Authorization Server) / 외부(Cognito 등) | 외부 [제안] | 로그인·토큰 발급을 직접 만들면 보안 부담이 크다. 원격 MCP(D10)를 열 때 같은 인가 서버를 쓴다 |
-| D12 | 코드 서명 | 지금처럼 없음 / mac 공증 + Windows 서명 | **서명** | 유료 제품을 서명 없이 내면 설치 때 OS 경고가 뜬다. 1.0 필수. 세부는 §9-1 |
-| D13 | 무엇이 유료인가 | — | **서버가 필요한 기능만 유료** [제안] | 데스크톱·로컬 MCP·로컬 승인은 무료. 원격 승인·기기 연결(게이트웨이 기능)은 구독. 유료 기능이 모두 온라인이라 데스크톱에 오프라인 라이선스 검사가 필요 없다. 게이트웨이가 요청마다 구독 상태를 본다 |
+| D12 | 코드 서명 | 지금처럼 없음 / mac 공증 + Windows 서명 | **서명** | 서명 없이 공개 배포하면 설치 때 OS 경고가 떠서 처음 써 보는 사람이 막힌다. 1.0 필수. 세부는 §9-1. 인증서 비용은 운영자 부담(D15) |
+| D13 | 무엇이 유료인가 | — | **없음. rauha 는 전부 무료** [사용자 결정 2026-12-16] | 수익은 AI 비용·도구 비용이 아닌 rauha 바깥에서 낸다. 결제·구독·라이선스 검사를 만들지 않는다. 수익원이 정해지면 그때 §1-3 T5·T9 를 다시 본다 |
 | D14 | 로컬 MCP 플러그인 배포 | 사내 마켓플레이스만 / 공개 | **공개 마켓플레이스(무료) + 사내용은 같은 묶음** [제안] | `mcp-plugin-plan.md` 는 회사 사내 배포가 대상이다. 개인 개발자에게는 공개 GitHub 마켓플레이스로 같은 플러그인을 낸다. 무료라 결제와 엮이지 않는다 |
+| D15 | 서버 비용(수익 없음) | 처음부터 확장형 / 최소 구성 후 확장 | **최소 구성** [제안] | D13 때문에 서버 비용은 사용자 수만큼 운영자 부담이 늘어난다. 원칙: ① 게이트웨이는 원격 승인을 켠 사람만 쓴다(기본 꺼짐, 목표 4). ② 1.0 은 인스턴스 하나 + 관리형 PostgreSQL 로 시작하고, Valkey(여러 인스턴스 간 알림)는 인스턴스가 둘이 될 때 넣는다. SQS·SNS 는 건당 과금이라 유지하되 월 사용량을 본다. ③ 월 비용 상한을 정하고, 넘으면 새 기기 연결을 멈추는 스위치를 둔다. ④ 보존 기간을 짧게 해 DB 를 작게 유지한다. 사용자 1명당 월 비용 추정은 [미확인], P0 에서 AWS 요금 계산기로 낸다. 구성도(svg)는 확장형이라 1.0 과 다르다(`rauha-1.0-architecture.md` §7) |
 
 ## 4. 목표 구조
 
@@ -196,7 +198,6 @@ D0 과 D1 이 정해지기 전에는 §5-3(터널)과 §5-5(암호화)를 확정
 | 테이블 | 주요 컬럼 |
 |---|---|
 | `organization` | id, kind(personal/team), created_at. 개인 가입 때 personal 조직 하나를 만든다 |
-| `subscription` | organization_id, plan, status, current_period_end. 게이트웨이 기능 사용 가능 여부(D13) |
 | `user_account` | id, organization_id, idp_subject(인가 서버의 사용자 id), created_at, deleted_at |
 | `device` | id, user_id, kind, name, sign_public_key, box_public_key, push_token, last_seen_at, revoked_at, protocol_version |
 | `pairing` | id, user_id, code_hash, desktop_device_id, expires_at, consumed_at, attempts |
@@ -204,7 +205,7 @@ D0 과 D1 이 정해지기 전에는 §5-3(터널)과 §5-5(암호화)를 확정
 | `approval_envelope` | approval_id, recipient_device_id, ciphertext. **받는 폰마다 한 줄**(폰이 여러 대일 수 있음) |
 | `audit_log` | id, organization_id, user_id, device_id, event, meta_json, at |
 
-- 조직 키(`organization_id`)를 1.0 부터 둔다. 팀 판매(D9 2단계)에서 테이블을 다시 나누지 않기 위해서다. 1.0 화면에는 조직이 보이지 않는다.
+- 조직 키(`organization_id`)를 1.0 부터 둔다. 팀 기능(D9 2단계)에서 테이블을 다시 나누지 않기 위해서다. 1.0 화면에는 조직이 보이지 않는다.
 - 승인 상태: `pending → decided | expired | canceled`, `decided` 의 결정은 `decision`(allow/deny) 칸에 둔다(상태 기계는 §5-3). 전이는 **조건부 갱신**(`WHERE status='pending' AND version=?`)으로 한 번만 성공한다. 늦게 온 답은 409 와 현재 상태를 받는다. `allowed_always` 는 1.0 에 없다(§6-3 4번).
 - 만료는 서버 시계 기준. 데스크톱이 요청에 `expires_at` 을 싣고 서버는 최대값(예: 30분)을 넘으면 줄인다. 값은 구현 때 정한다.
 - 탈퇴: `user_account.deleted_at` 기록 후 기기 폐기·푸시 토큰 삭제·승인 암호문 삭제를 한 트랜잭션으로. 감사 로그는 개인 식별자를 지운 형태로 보존 기간만 남긴다.
@@ -231,7 +232,7 @@ REST(JSON), 접두사 `/v1`, 오류 형식 하나(`code`·`message`·`requestId`
 
 | 메서드 경로 | 용도 |
 |---|---|
-| `GET /v1/me` | 내 계정·구독 상태 |
+| `GET /v1/me` | 내 계정 |
 | `DELETE /v1/me` | 탈퇴(§5-2) |
 | `POST /v1/devices` · `DELETE /v1/devices/{id}` | 기기 등록 · 폐기(터널·푸시 즉시 중단) |
 | `POST /v1/pairings` · `POST /v1/pairings/{code}/claim` | 데스크톱이 코드 발급 → 폰이 확정 |
@@ -365,13 +366,13 @@ D10 으로 1.0 에서 뺀다. 열 때 지켜야 할 조건을 미리 적는다.
 
 | 단계 | 내용 | 완료 기준(실제로 돌려서 확인) |
 |---|---|---|
-| P0 | D0~D14 결정, Anthropic 에 D0·서명 질문(§9-1) 문의, 상업 약관 동의 | 사용자 승인. D0 문의 발송(답과 무관하게 BYOK 로 출시 준비), 다른 계정(Codex·Kiro) 약관 확인 |
+| P0 | D0~D15 결정, Anthropic 에 D0·서명 질문(§9-1) 문의, 상업 약관 동의 | 사용자 승인. D0 문의 발송, 다른 계정(Codex·Kiro) 약관 확인, D15 서버 비용 추정 |
 | P1 | S1 로컬 MCP 서버, S1b BYOK, 코드 서명(D12) | 번들이 Node 만으로 실행. 비밀 파일 정책 테스트 통과. VS Code 확장에서 도구 호출. BYOK 로 팀원 호출 성공. 팀원이 띄운 Bash 의 `env` 와 Docker·API 서버 환경에 rauha 가 넣은 키가 없음. 서명된 설치 파일이 mac·Windows 에서 경고 없이 열림 |
 | P2 | 게이트웨이 뼈대: 로그인, 조직·계정, 기기, 페어링, 승인 API, 탈퇴 | 로컬 도커 DB 통합 테스트. 동시 결정 2건 중 1건만 성공. 탈퇴 후 데이터 삭제 확인 |
 | P3 | S3·S4 `RemoteApprovals` + 터널 | 가짜 게이트웨이 대상 vitest + 실제 게이트웨이 로컬 연결 왕복. 오프라인·재접속·만료·버전 거절 시나리오. §6-3 훅 대기 한도 실험 결과 반영 |
 | P4 | 모바일 승인 화면 + 푸시 + E2E | 실기기(iPhone)에서 앱 꺼진 상태 푸시 → 승인 → 데스크톱 반영. 서버 DB 에서 평문 명령어가 검색되지 않음 |
 | P5 | 베타 | §10 점검표 통과 후 소수 공개 |
-| (이후) | 원격 MCP(D10), 팀 판매(D9 2단계) | 별도 문서 |
+| (이후) | 원격 MCP(D10), 팀 기능(D9 2단계) | 별도 문서 |
 
 ### 9-1. 코드 서명·공증 계획(D12)
 지금 설정: mac `identity: "-"`(ad-hoc), `notarize: false`, `hardenedRuntime: false`, Windows `sign: false`·`signAndEditExecutable: false` [코드 `electron-builder.yml:60,63,64,66,79`].
@@ -388,10 +389,11 @@ D10 으로 1.0 에서 뺀다. 열 때 지켜야 할 조건을 미리 적는다.
 - 빌드·타입 검사 통과와 테스트 통과는 따로 보고한다.
 
 ## 10. 베타 전 점검표
-- [ ] 배포판 기본 인증이 BYOK 다. 구독 로그인은 서면 승인이 있을 때만 켜져 있다(D0). 상업 약관에 동의했다.
+- [ ] BYOK 선택지가 있고, 로그인 화면에 구독 사용 안내 한 줄이 있다(R1). D0 문의를 보냈다. 상업 약관(Agent SDK·실행 파일 탑재 조건)에 동의했다.
+- [ ] 서버 월 비용이 D15 상한 안이다. 상한을 넘으면 새 기기 연결을 멈추는 스위치가 있다.
 - [ ] §1-3 원문을 출시 2주 안에 다시 열람해 열람일을 갱신했다(R4).
 - [ ] 앱 화면·홈페이지·스토어 문구에 Claude·Anthropic 로고나 이름을 제품·기능 이름처럼 쓴 곳이 없다(T10).
-- [ ] 요금표·홍보 문구에 Claude 사용량 포함 표현이 없다(§1-3 R3).
+- [ ] 홍보 문구에 "Claude 무료로" 같은 표현이 없다(§1-3 R3).
 - [ ] 설치 파일이 서명·공증되어 mac Gatekeeper·Windows SmartScreen 경고 없이 열린다.
 - [ ] 푸시 본문에 내용이 없다(샘플 10건 확인).
 - [ ] 서버 DB 덤프에서 평문 명령어가 검색되지 않는다.
@@ -405,14 +407,15 @@ D10 으로 1.0 에서 뺀다. 열 때 지켜야 할 조건을 미리 적는다.
 ### 위험
 | 위험 | 영향 | 완화 |
 |---|---|---|
-| 구독 로그인 승인을 못 받음(기본 가정) | 사용자가 API 비용을 따로 낸다. 진입 장벽 | BYOK 를 P1 에 먼저 만든다. 구독 경로는 배포판에서 끈다. Max·Ultra·Team 의 월 API 크레딧 안내(§1-3 참고) |
-| 승인 전 구독 로그인 배포를 계속함 | **사용자 Claude 계정이 사전 통보 없이 제재**될 수 있음(A1, B1) | 다음 공개 배포에서 정리(R1). 그 전까지 공개 홍보를 하지 않는다 |
-| 코딩 에이전트 앱이 "경쟁 제품"으로 해석됨(T9) | 상업 약관 위반 | D0 문의에 포함. 답 전에는 "Claude Code 대체"로 홍보하지 않음 |
-| 약관·과금 정책 변경 | 가격·문구 수정 | 출시 직전 원문 재확인(§1-3), 문구에 Claude 사용량을 넣지 않음 |
+| Anthropic 이 구독 로그인 제공을 "불가"로 답하거나 정책을 바꿈 | 사용자가 API 비용을 따로 낸다. 진입 장벽 | BYOK 를 P1 에 만들어 둔다. 구독 경로를 끄는 빌드 설정. Max·Ultra·Team 의 월 API 크레딧 안내(§1-3 참고) |
+| 구독으로 도는 사용자 계정 제재(낮음) | **사용자 Claude 계정이 사전 통보 없이 제한**될 수 있음(A1, B1) | 로그인 화면 안내(R1), BYOK 선택지, D0 문의. 제재 보도가 나오면 바로 기본값을 BYOK 로 |
+| 코딩 에이전트 앱이 "경쟁 제품"으로 해석됨(T9) | 상업 약관 위반 | D0 문의에 포함. "Claude Code 대체"로 홍보하지 않음 |
+| 약관·과금 정책 변경 | 문구·기본값 수정 | 분기마다 원문 재확인(R4) |
+| 서버 비용이 사용자 수에 비례해 늘어남(수익 없음) | 운영자 부담 | D15: 서버는 켜는 사람만, 최소 구성, 비용 상한과 차단 스위치 |
 | E2E 구현 실수 | 보안 사고 | 직접 구현 금지, 검증된 라이브러리, 외부 리뷰 한 번 |
 | 터널 불안정(노트북 절전) | 원격 승인 실패 | 로컬 카드가 항상 남음(§6-3 3번), 재접속 재전송 |
 | 폰 오승인 | 위험 명령 실행 | 위험 요청은 폰 승인 불가, `allow-always` 없음 |
-| 1인 개발 범위 과다 | 미완성 | 원격 MCP·팀 판매를 1.0 에서 뺌(D9·D10) |
+| 1인 개발 범위 과다 | 미완성 | 원격 MCP·팀 기능을 1.0 에서 뺌(D9·D10) |
 | Apple 심사 거절 | 출시 지연 | 4.8·5.1.1(v) 원문 확인, 심사용 데모 계정 |
 
 ### 미확인
@@ -457,3 +460,4 @@ D10 으로 1.0 에서 뺀다. 열 때 지켜야 할 조건을 미리 적는다.
 10. BYOK 키가 사용자 프로젝트로 새는 두 길(`projectEnv`, SDK `env` → Bash)과 규칙(R1a) 추가.
 11. 숫자 갱신: 앱 0.3.41, IPC 221건, SDK 호출처 11곳(1판은 보조 호출 6개만), spec 파일 345·159개.
 12. (2판 보강, 같은 날) 약관 원문 8곳을 다시 열람해 §1-3 을 고침. "T2·T3 해석이 갈린다"를 "공식 문구상 승인 없이는 불가"로 정정(A2·A7 이 Agent SDK 를 콕 집음, A6 2026-12-08 판 추가). D0 추천을 "BYOK 로 출시, 승인 받으면 구독 추가"로 바꿈. T8~T12(이용 정책·경쟁 제품·상표·AI 고지·자동 접근), R4(정기 재열람), 사용자 계정 제재 위험, 개인 사용과 배포의 구분, 출처 A4~A8·B1·B2 추가.
+13. (2판 보강 2, 같은 날) 사용자 결정 "rauha 는 무료, 수익은 AI·도구 비용이 아닌 바깥에서"를 반영. D13 을 "전부 무료"로, `subscription` 테이블·구독 상태 API 삭제, D0 을 "구독 로그인 유지 + BYOK 선택"으로 되돌림(무료·공식 실행 파일 방식이라 위험이 낮은 회색지대, A3 의 "third-party app usage" 문장을 반대 근거로 추가), D15(서버 비용 최소 구성·상한·차단 스위치) 추가.
