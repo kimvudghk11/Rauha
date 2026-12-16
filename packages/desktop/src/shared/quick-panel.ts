@@ -17,6 +17,8 @@ export const QUICK_IPC = {
   /** 창 → main: 예전 우클릭 메뉴(탭·Docker·회의·마이크) */
   menu: 'quick:menu',
   fit: 'quick:fit',
+  /** 창 → main: 대화창 크기를 직접 조절(0 이면 자동 크기로) */
+  resize: 'quick:resize',
 } as const;
 
 export const isQuickChannel = (channel: string): boolean => channel.startsWith('quick:');
@@ -46,6 +48,10 @@ export interface QuickView {
   readonly notice: string | null;
   readonly chat: QuickChat;
   readonly avatar: QuickAvatar;
+  /** 델피 기준으로 창이 뜬 쪽(크기 조절 손잡이 자리) */
+  readonly side?: QuickSide;
+  /** 내가 크기를 정해 뒀는지(정했으면 내용 높이로 줄이지 않는다) */
+  readonly sized?: boolean;
 }
 
 /** 대화창 동그라미·이름: role 캐릭터의 이름을 쓰고, image 가 있으면 동그라미만 그 그림 */
@@ -91,6 +97,7 @@ export interface QuickBridge {
   session(id: string | null): void;
   menu(): void;
   fit(height: number): void;
+  resize(width: number, height: number): void;
   onView(listener: (view: QuickView) => void): void;
 }
 
@@ -170,4 +177,13 @@ export function placeQuick(pet: Box, area: Box, size: { width: number; height: n
   if (room.above >= need) return { side: 'above', x: midX, y: pet.y - GAP - size.height };
   const midY = clampY(pet.y + pet.height / 2 - size.height / 2);
   return room.left >= room.right ? { side: 'left', x: clampX(pet.x - GAP - size.width), y: midY } : { side: 'right', x: clampX(pet.x + pet.width + GAP), y: midY };
+}
+
+export const QUICK_CHAT_MIN = { width: 320, height: 300 } as const;
+
+/** 대화창 크기: 너비·높이를 최소~화면 안으로 맞춘다. 0 이하·숫자가 아니면 null(자동 크기) */
+export function clampQuickSize(width: unknown, height: unknown, area: { width: number; height: number }): { width: number; height: number } | null {
+  if (typeof width !== 'number' || typeof height !== 'number' || !(width > 0) || !(height > 0)) return null;
+  const fit = (v: number, min: number, max: number): number => Math.round(Math.min(Math.max(v, min), Math.max(min, max)));
+  return { width: fit(width, QUICK_CHAT_MIN.width, area.width), height: fit(height, QUICK_CHAT_MIN.height, area.height) };
 }

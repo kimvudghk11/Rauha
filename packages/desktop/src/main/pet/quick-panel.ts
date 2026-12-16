@@ -1,5 +1,5 @@
 import { BrowserWindow, type IpcMainEvent, screen } from 'electron';
-import { placeQuick, QUICK_IPC, type QuickSide, type QuickView } from '../../shared/quick-panel.js';
+import { clampQuickSize, placeQuick, QUICK_IPC, type QuickSide, type QuickView } from '../../shared/quick-panel.js';
 
 const WIDTH = 392;
 const MIN_HEIGHT = 120;
@@ -12,7 +12,12 @@ export class QuickPanel {
   private last: QuickView | null = null;
   private side: QuickSide = 'above';
 
-  constructor(private readonly deps: { readonly preload: string; readonly page: string }) {}
+  /** 내가 끌어 정한 대화창 크기(없으면 내용에 맞춘다) */
+  private chosen: { width: number; height: number } | null;
+
+  constructor(private readonly deps: { readonly preload: string; readonly page: string; readonly size: { width: number; height: number } | null; readonly onSize: (size: { width: number; height: number } | null) => void }) {
+    this.chosen = deps.size;
+  }
 
   get visible(): boolean {
     return this.window !== null && !this.window.isDestroyed() && this.window.isVisible();
@@ -22,25 +27,28 @@ export class QuickPanel {
   open(view: QuickView, anchor: { x: number; y: number; width: number; height: number }): void {
     const w = this.ensure();
     const area = screen.getDisplayNearestPoint({ x: anchor.x, y: anchor.y }).workArea;
-    const height = Math.min(view.mode === 'chat' ? EXPECT.chat : EXPECT.other, Math.round(area.height * 0.8));
-    const at = placeQuick(anchor, area, { width: WIDTH, height });
+    const mine = view.mode === 'chat' && this.chosen !== null ? clampQuickSize(this.chosen.width, this.chosen.height, area) : null;
+    const width = mine?.width ?? WIDTH;
+    const height = mine?.height ?? Math.min(view.mode === 'chat' ? EXPECT.chat : EXPECT.other, Math.round(area.height * 0.8));
+    const at = placeQuick(anchor, area, { width, height });
     this.side = at.side;
-    w.setBounds({ x: at.x, y: at.y, width: WIDTH, height });
+    w.setBounds({ x: at.x, y: at.y, width, height });
     this.update(view);
     w.show();
     w.focus();
   }
 
   update(view: QuickView): void {
-    this.last = view;
+    this.last = { ...view, side: this.side, sized: this.chosen !== null };
     const w = this.window;
-    if (w !== null && !w.isDestroyed() && !w.webContents.isLoading()) w.webContents.send(QUICK_IPC.view, view);
+    if (w !== null && !w.isDestroyed() && !w.webContents.isLoading()) w.webContents.send(QUICK_IPC.view, this.last);
   }
 
   /** 내용 높이에 맞춘다. 델피 위에 떠 있으면 아래 끝(델피 쪽)을, 아니면 위 끝을 그대로 둔다. 늘 화면 안 */
   fit(contentHeight: number): void {
     const w = this.window;
     if (w === null || w.isDestroyed() || !Number.isFinite(contentHeight)) return;
+    if (this.last?.mode === 'chat' && this.chosen !== null) return;
     const area = screen.getDisplayMatching(w.getBounds()).workArea;
     const height = Math.max(MIN_HEIGHT, Math.min(Math.round(contentHeight), Math.round(area.height * 0.8)));
     const b = w.getBounds();
@@ -48,6 +56,25 @@ export class QuickPanel {
     const want = this.side === 'above' ? b.y + b.height - height : b.y;
     const y = Math.min(Math.max(area.y, want), area.y + area.height - height);
     w.setBounds({ ...b, y, height });
+  }
+
+  /** 대화창 크기를 직접 정한다(0 이면 자동 크기로). 델피 쪽 끝은 그대로 두고 반대쪽으로 늘어난다. 늘 화면 안 */
+  resize(width: unknown, height: unknown): void {
+    const w = this.window;
+    if (w === null || w.isDestroyed() || this.last?.mode !== 'chat') return;
+    const area = screen.getDisplayMatching(w.getBounds()).workArea;
+    const size = clampQuickSize(width, height, { width: area.width, height: area.height });
+    this.chosen = size;
+    this.deps.onSize(size);
+    if (size === null) {
+      this.update(this.last);
+      return;
+    }
+    const b = w.getBounds();
+    const want = this.side === 'above' ? b.y + b.height - size.height : b.y;
+    const x = Math.min(Math.max(area.x, b.x), area.x + area.width - size.width);
+    const y = Math.min(Math.max(area.y, want), area.y + area.height - size.height);
+    w.setBounds({ x, y, ...size });
   }
 
   hide(): void {

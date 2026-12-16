@@ -2247,7 +2247,15 @@ function openQuick(mode: QuickMode, anchor: { x: number; y: number; width: numbe
   quickNotice = null;
   const view = quickNow();
   if (mode === 'home' && view.approvals.length === 0 && view.job?.live !== true) return false;
-  quickPanel ??= new QuickPanel({ preload: join(__dirname, 'quick-preload.cjs'), page: join(__dirname, 'renderer', 'quick.html') });
+  quickPanel ??= new QuickPanel({
+    preload: join(__dirname, 'quick-preload.cjs'),
+    page: join(__dirname, 'renderer', 'quick.html'),
+    size: settings.quickChatSize,
+    onSize: (size) => {
+      settings = updateSettings(settings, { quickChatSize: size });
+      void settingsStore.save(settings);
+    },
+  });
   quickPanel.open(view, anchor);
   return true;
 }
@@ -2290,6 +2298,7 @@ function registerQuickIpc(): void {
     void deskDelfi?.showMenu();
   });
   ipcMain.on(QUICK_IPC.fit, (_e, h: unknown) => quickPanel?.fit(Number(h)));
+  ipcMain.on(QUICK_IPC.resize, (_e, w: unknown, h: unknown) => quickPanel?.resize(w, h));
 }
 
 /** 델피 우클릭 "탭 바로가기": 탭 열기 + Docker 컨테이너 시작·정지·재시작(1.5초 안에 못 읽으면 탭 열기만) */

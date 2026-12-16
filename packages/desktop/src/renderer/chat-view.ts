@@ -1435,6 +1435,14 @@ export function buildChat(actions: ChatActions) {
     usageBox,
     layoutButtons,
     /** 다른 탭에서 돌아와 다시 붙었을 때: 떼어지며 0 으로 돌아간 스크롤을 기억한 자리(맨 아래였으면 새 맨 아래)로 되돌린다 */
+    /** Ctrl/Cmd+N: Main 에서 새 작업(+ 버튼과 같다) */
+    startNew(): void {
+      newAgent.click();
+    },
+    /** Ctrl/Cmd+L: 입력칸으로 */
+    focusInput(): void {
+      input.focus();
+    },
     onShow(): void {
       msgs.scrollTop = scroll.restoreTop({ client: msgs.clientHeight, height: msgs.scrollHeight });
       syncJump();

@@ -127,9 +127,34 @@ function paintChat(v: QuickView): void {
   box.append(input, row);
   parts.push(chips, box);
   root.classList.add('chat');
+  root.classList.toggle('sized', v.sized === true);
+  parts.push(resizeGrip(v.side === 'above' ? 'top' : 'bottom'));
   root.replaceChildren(...parts);
   msgs.scrollTop = msgs.scrollHeight;
-  requestAnimationFrame(() => quick.fit(root.offsetHeight + 24));
+  if (v.sized !== true) requestAnimationFrame(() => quick.fit(root.offsetHeight + 24));
+}
+
+/** 대화창 모서리 손잡이: 끌면 크기를 바꾸고, 두 번 누르면 자동 크기로 돌아간다. 델피 반대쪽 모서리에 둔다 */
+function resizeGrip(edge: 'top' | 'bottom'): HTMLElement {
+  const grip = el('div', `qc-grip ${edge}`);
+  grip.title = '끌어서 크기 조절 · 두 번 누르면 자동 크기';
+  let from: { x: number; y: number; w: number; h: number } | null = null;
+  grip.addEventListener('pointerdown', (e) => {
+    from = { x: e.screenX, y: e.screenY, w: window.innerWidth, h: window.innerHeight };
+    grip.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (from === null) return;
+    quick.resize(from.w + (e.screenX - from.x), from.h + (edge === 'top' ? from.y - e.screenY : e.screenY - from.y));
+  });
+  const stop = (): void => {
+    from = null;
+  };
+  grip.addEventListener('pointerup', stop);
+  grip.addEventListener('pointercancel', stop);
+  grip.addEventListener('dblclick', () => quick.resize(0, 0));
+  return grip;
 }
 
 function send(): void {
