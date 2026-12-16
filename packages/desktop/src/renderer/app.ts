@@ -2,6 +2,7 @@ import type { ApprovalView, BoardView, RauhaApi, UsageView } from '../shared/ipc
 import { NEW_TASK_TAB } from '../shared/ui-commands.js';
 import { buildChat } from './chat-view.js';
 import { offerTerminalCleanup, runWizard } from './first-run.js';
+import { setLocale } from '../shared/i18n.js';
 import { el, icon } from './dom.js';
 import { buildGit, REMEMBER as GIT_REPO_KEY, requestGitHistory } from './git-view.js';
 import { buildRules } from './rules-view.js';
@@ -460,6 +461,7 @@ void window.rauha.approvalsNow().then(onApprovals);
 
 void (async () => {
   const settings = await window.rauha.getSettings();
+  setLocale(settings.language);
   chrome.setFolder(settings.workFolder);
   if (settings.layout !== layout) pickLayout(settings.layout);
   if (!settings.firstRunDone) {

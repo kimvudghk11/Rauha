@@ -2,6 +2,7 @@ import type { AuthApi } from '../shared/ipc.js';
 import { loginText, type LoginView } from '../shared/claude-login.js';
 import { accountCard, unknownBecause, type AccountCheck } from '../shared/account-state.js';
 import { el } from './dom.js';
+import { t } from '../shared/i18n.js';
 
 /** main이 푸시하는 로그인 상태는 한 번만 받아서 화면의 로그인 칸들에 나눠 준다(칸이 사라지면 알아서 뺀다). */
 const listeners = new Set<(view: LoginView) => void>();
@@ -35,9 +36,9 @@ export function createLoginControl(api: AuthApi, options: LoginControlOptions = 
   const detail = el('span', 'dim acct-detail');
   const card = el('div', 'acct');
   card.append(title, detail);
-  const go = el('button', 'btn primary', 'Log in to Claude');
-  const recheck = el('button', 'btn', 'Check again');
-  const cancel = el('button', 'btn', 'Cancel');
+  const go = el('button', 'btn primary', t('Log in to Claude'));
+  const recheck = el('button', 'btn', t('Check again'));
+  const cancel = el('button', 'btn', t('Cancel'));
   const text = el('span', 'login-text');
   const row = el('div', 'login-row');
   row.append(go, recheck, cancel, text);
@@ -52,7 +53,7 @@ export function createLoginControl(api: AuthApi, options: LoginControlOptions = 
     const prominent = showStatus ? shown.loginProminent : true;
     go.disabled = running;
     go.className = prominent ? 'btn primary' : 'btn';
-    go.textContent = view.state === 'failed' || view.state === 'cancelled' ? 'Log in again' : showStatus ? shown.loginLabel : 'Log in to Claude';
+    go.textContent = view.state === 'failed' || view.state === 'cancelled' ? t('Log in again') : showStatus ? shown.loginLabel : t('Log in to Claude');
     // 확인이 끝나기 전에는 로그인을 권하지 않는다(읽는 중에 큰 버튼이 번쩍이지 않게)
     go.hidden = showStatus && check === null && !running;
     recheck.hidden = !showStatus || !shown.canRecheck || running;

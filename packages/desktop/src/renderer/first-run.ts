@@ -2,6 +2,7 @@ import type { AuthApi } from '../shared/ipc.js';
 import { el } from './dom.js';
 import { createLoginControl } from './login-view.js';
 import { buildRecentFolders, type RecentFoldersDeps } from './recent-folders-view.js';
+import { getLocale, LOCALES, LOCALE_NAMES, parseLocale, setLocale, t, type Locale } from '../shared/i18n.js';
 
 const FLAG = 'rauha.terminalChecked';
 
@@ -33,24 +34,24 @@ export async function offerTerminalCleanup(): Promise<void> {
   }
   const veil = el('div', 'veil');
   const box = el('div', 'dialog');
-  box.append(el('b', undefined, 'Remove the old terminal rauha?'), el('p', undefined, 'This app replaces it, so the files below will be deleted. Memory, learning notes and chat history are kept.'));
+  box.append(el('b', undefined, t('Remove the old terminal rauha?')), el('p', undefined, t('This app replaces it, so the files below will be deleted. Memory, learning notes and chat history are kept.')));
   const list = el('ul');
   for (const f of found) list.appendChild(el('li', undefined, f.path));
   box.appendChild(list);
   const row = el('div', 'btns');
-  const remove = el('button', 'btn primary', 'Delete');
-  const keep = el('button', 'btn', 'Keep');
+  const remove = el('button', 'btn primary', t('Delete'));
+  const keep = el('button', 'btn', t('Keep'));
   const done = (message: string) => {
     markSeen();
     box.replaceChildren(el('p', undefined, message), (() => {
-      const ok = el('button', 'btn', 'Close');
+      const ok = el('button', 'btn', t('Close'));
       ok.addEventListener('click', () => veil.remove());
       return ok;
     })());
   };
   remove.addEventListener('click', async () => {
     const removed = await window.rauha.removeTerminalRauha(found.map((f) => f.path));
-    done(removed.length > 0 ? `Deleted ${removed.length} file(s).` : 'No files were deleted.');
+    done(removed.length > 0 ? t('Deleted {count} file(s).', { count: removed.length }) : t('No files were deleted.'));
   });
   keep.addEventListener('click', () => {
     markSeen();
@@ -70,7 +71,7 @@ interface WizardApi {
   auth?: AuthApi;
   /** 폴더 안에서 찾은 레포 목록(작업 폴더로 저장된 뒤에 읽는다). 없으면 레포 경고를 건너뛴다. */
   listRepos?(): Promise<readonly { readonly kind: string }[]>;
-  update(patch: { workFolder?: string; folderApproved?: boolean; account?: string | null; firstRunDone?: boolean }): Promise<unknown>;
+  update(patch: { workFolder?: string; folderApproved?: boolean; account?: string | null; firstRunDone?: boolean; language?: Locale }): Promise<unknown>;
 }
 
 /**
@@ -101,10 +102,20 @@ export function runWizard(api: WizardApi): Promise<void> {
 
     const folderStep = () => {
       goBack = null;
-      const pick = el('button', 'btn primary', 'Choose folder');
-      const next = el('button', 'btn', 'Next');
+      const pick = el('button', 'btn primary', t('Choose folder'));
+      const next = el('button', 'btn', t('Next'));
       next.disabled = folder === null;
-      const shown = el('div', 'dim path', folder ?? 'Not chosen yet.');
+      const shown = el('div', 'dim path', folder ?? t('Not chosen yet.'));
+      // 영어를 못 읽는 사람이 첫 화면에서 바로 바꿀 수 있게 맨 위에 둔다. 고르면 저장하고 이 단계를 새 언어로 다시 그린다
+      const language = el('select');
+      for (const code of LOCALES) language.appendChild(new Option(LOCALE_NAMES[code], code));
+      language.value = getLocale();
+      language.setAttribute('aria-label', t('Language'));
+      language.addEventListener('change', () => {
+        setLocale(parseLocale(language.value));
+        void api.update({ language: getLocale() });
+        folderStep();
+      });
       pick.addEventListener('click', async () => {
         const p = await api.pickFolder();
         if (p === null) return;
@@ -117,18 +128,18 @@ export function runWizard(api: WizardApi): Promise<void> {
       next.addEventListener('click', () => void approveStep());
       // 최근 폴더를 고르면 다음 단계의 "Allow work in this folder?"를 그대로 거친다
       const recent = api.recent === undefined ? [] : [buildRecentFolders({ ...api.recent, current: null, choose: (path) => ((folder = path), void approveStep()) })];
-      box.replaceChildren(el('b', undefined, '1/3 · Choose a work folder'), el('p', undefined, 'Choose one folder that contains your repos and doc folders. rauha scans it and tells them apart. File contents are read only as needed when a job is given.'), shown, row(pick, next), ...recent);
+      box.replaceChildren(language, el('b', undefined, t('1/3 · Choose a work folder')), el('p', undefined, t('Choose one folder that contains your repos and doc folders. rauha scans it and tells them apart. File contents are read only as needed when a job is given.')), shown, row(pick, next), ...recent);
       focusFirst(pick);
     };
     const approveStep = async () => {
       goBack = folderStep;
-      const yes = el('button', 'btn primary', 'Allow');
-      const back = el('button', 'btn', 'Choose another folder');
+      const yes = el('button', 'btn primary', t('Allow'));
+      const back = el('button', 'btn', t('Choose another folder'));
       const warn = el('p', 'warn-note');
       warn.hidden = true;
       yes.addEventListener('click', () => void accountStep());
       back.addEventListener('click', folderStep);
-      box.replaceChildren(el('b', undefined, '2/3 · Allow work in this folder?'), el('div', 'dim path', folder ?? ''), el('p', undefined, 'Teammates can read and edit files inside. Risky actions (pushing to a protected branch, changing production infrastructure) ask for permission each time.'), warn, row(yes, back));
+      box.replaceChildren(el('b', undefined, t('2/3 · Allow work in this folder?')), el('div', 'dim path', folder ?? ''), el('p', undefined, t('Teammates can read and edit files inside. Risky actions (pushing to a protected branch, changing production infrastructure) ask for permission each time.')), warn, row(yes, back));
       focusFirst(yes);
       // 레포가 하나도 없는 폴더면 미리 알린다(코드 작업은 레포가 있어야 한다)
       if (api.listRepos === undefined || folder === null) return;
@@ -136,7 +147,7 @@ export function runWizard(api: WizardApi): Promise<void> {
         await api.update({ workFolder: folder });
         const found = await api.listRepos();
         if (found.some((r) => r.kind === 'repo')) return;
-        warn.textContent = 'No git repo found in this folder. Questions and docs still work, but code work needs a folder with repos. Choose another folder or continue as is.';
+        warn.textContent = t('No git repo found in this folder. Questions and docs still work, but code work needs a folder with repos. Choose another folder or continue as is.');
         warn.hidden = false;
       } catch {
         /* 확인 못 하면 경고 없이 진행한다 */
@@ -146,10 +157,10 @@ export function runWizard(api: WizardApi): Promise<void> {
       goBack = () => void approveStep();
       const { names } = await api.accounts();
       const select = el('select');
-      select.appendChild(new Option('Follow folder rules (default)', ''));
+      select.appendChild(new Option(t('Follow folder rules (default)'), ''));
       for (const n of names) select.appendChild(new Option(n, n));
-      const done = el('button', 'btn primary', 'Get started');
-      const prev = el('button', 'btn', 'Back');
+      const done = el('button', 'btn primary', t('Get started'));
+      const prev = el('button', 'btn', t('Back'));
       prev.addEventListener('click', () => void approveStep());
       done.addEventListener('click', async () => {
         if (done.disabled) return;
@@ -161,7 +172,7 @@ export function runWizard(api: WizardApi): Promise<void> {
       const login = api.auth === undefined ? null : createLoginControl(api.auth);
       // 로그인은 "지금 저장된 계정"의 폴더로 한다. 고른 계정을 바로 저장하고 로그인 상태를 다시 읽어야 고른 계정으로 로그인된다.
       select.addEventListener('change', () => void api.update({ account: select.value === '' ? null : select.value }).then(() => login?.refresh()));
-      box.replaceChildren(el('b', undefined, '3/3 · Claude account to use'), el('p', undefined, 'Choose the account to use. If you are not logged in yet, use the button below to log in in your browser. Tokens are never read.'), select, ...(login === null ? [] : [login.root]), row(prev, done));
+      box.replaceChildren(el('b', undefined, t('3/3 · Claude account to use')), el('p', undefined, t('Choose the account to use. If you are not logged in yet, use the button below to log in in your browser. Tokens are never read.')), select, ...(login === null ? [] : [login.root]), row(prev, done));
       focusFirst(select);
     };
     folderStep();
