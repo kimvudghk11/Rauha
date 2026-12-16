@@ -398,14 +398,14 @@ function toast(a: ApprovalView): void {
   setTimeout(() => t.remove(), 12000);
 }
 
-/** 아래 상태 줄의 세션·주간 한도 미니 막대(%만, 돈은 없다) */
+/** 세션 목록의 Previous chats 위에 보이는 세션·주간 한도 미니 막대(%만, 돈은 없다) */
 function paintLimits(usage: UsageView | null): void {
-  const box = document.getElementById('status-usage')!;
+  const box = chat.usageBox;
   box.replaceChildren();
   if (usage === null) return;
   box.append(limitBar('Session', usage.session), limitBar('Weekly', usage.weekly));
 }
-const statusUsage = document.getElementById('status-usage')!;
+const statusUsage = chat.usageBox;
 /** 툴팁은 보기 직전에 "n초 전"을 새로 계산한다 */
 statusUsage.addEventListener('mouseenter', () => (statusUsage.title = usageTooltip(usageFeed.current())));
 usageFeed.subscribe((view) => {

@@ -1017,7 +1017,9 @@ export function buildChat(actions: ChatActions) {
   const pastList = el('div', 'ag-list');
   const liveHead = el('div', 'ag-sec', 'Sessions');
   const pastHead = el('div', 'ag-sec', 'Previous chats');
-  agentPop.append(mainRow, liveHead, agentList, pastHead, pastList);
+  /** 세션·주간 한도 막대 자리(app.ts 가 그린다). Previous chats 바로 위. */
+  const usageBox = el('div', 'ag-usage');
+  agentPop.append(mainRow, liveHead, agentList, usageBox, pastHead, pastList);
   agents.append(agentPop);
   root.insertBefore(agentHead, mainPane);
 
@@ -1430,6 +1432,7 @@ export function buildChat(actions: ChatActions) {
 
   return {
     root,
+    usageBox,
     layoutButtons,
     /** 다른 탭에서 돌아와 다시 붙었을 때: 떼어지며 0 으로 돌아간 스크롤을 기억한 자리(맨 아래였으면 새 맨 아래)로 되돌린다 */
     onShow(): void {

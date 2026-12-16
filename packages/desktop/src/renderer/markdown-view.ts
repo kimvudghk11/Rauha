@@ -45,7 +45,18 @@ function block(b: Block, ctx: MarkdownContext): HTMLElement {
       const code = el('code', undefined, b.text);
       if (b.lang !== '') pre.dataset['lang'] = b.lang;
       pre.append(code);
-      return pre;
+      const copy = el('button', 'md-copy', 'Copy');
+      copy.type = 'button';
+      copy.addEventListener('click', () => {
+        void navigator.clipboard.writeText(b.text).then(
+          () => (copy.textContent = 'Copied'),
+          () => (copy.textContent = 'Failed'),
+        );
+        setTimeout(() => (copy.textContent = 'Copy'), 1500);
+      });
+      const box = el('div', 'md-codebox');
+      box.append(pre, copy);
+      return box;
     }
     case 'hr':
       return el('hr');

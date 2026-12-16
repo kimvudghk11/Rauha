@@ -180,6 +180,9 @@
 .md hr { margin: var(--s4) 0; border: none; border-top: 1px solid var(--border); }
 .md .md-code { padding: 1px 5px; border-radius: var(--r-sm); background: var(--input); font-family: var(--mono); font-size: .92em; }
 .md .md-pre { margin: 0 0 var(--s3); padding: var(--s3); overflow: auto; border-radius: var(--r-md); background: var(--well); border: 1px solid var(--border); }
+.md .md-codebox { position: relative; }
+.md .md-copy { position: absolute; top: 6px; right: 8px; padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--card); color: var(--muted); font: inherit; font-size: var(--fs-xs); cursor: pointer; opacity: 0; }
+.md .md-codebox:hover .md-copy, .md .md-copy:focus-visible { opacity: 1; }
 .md .md-pre code { font-family: var(--mono); font-size: var(--fs-sm); line-height: 1.5; white-space: pre; }
 .md .md-table { margin: 0 0 var(--s3); overflow-x: auto; }
 .md table { border-collapse: collapse; }
