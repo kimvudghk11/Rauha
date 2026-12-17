@@ -19,6 +19,13 @@ describe('바탕화면 델피', () => {
     expect(pet.target).not.toBeNull();
   });
 
+  it('걸어갈 곳은 늘 바닥(작업표시줄 바로 위) 줄이다', () => {
+    for (const r of [0, 0.1, 0.5, 0.9, 1]) {
+      const pet = DeskPet.enter(area, size, 0).step(60_000, fixed(r));
+      expect(pet.target?.y).toBe(area.height - size.height);
+    }
+  });
+
   it('걸을 때는 목적지 쪽으로 조금씩 움직이고 그쪽을 본다', () => {
     let pet = DeskPet.enter(area, size, 0).step(60_000, fixed(0.1));
     const start = pet.pos;

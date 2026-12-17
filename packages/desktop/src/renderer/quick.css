@@ -13,7 +13,7 @@ html, body { height: 100%; }
 .quick-link { color: var(--accentfg); cursor: pointer; background: none; border: none; padding: 0; font: inherit; }
 
 /* 우클릭 대화창 */
-.quick.chat { margin: 12px; padding: 0; gap: 0; border-radius: 18px; border: 1px solid rgba(255,255,255,.08); background: linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, white 4%), var(--card)); box-shadow: 0 14px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06); position: relative; }
+.quick.chat { margin: 12px; padding: 0; gap: 0; border-radius: 18px; border: 1px solid rgba(255,255,255,.08); background: linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, white 4%), var(--card)); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); position: relative; }
 .qc-hd { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px 14px; -webkit-app-region: drag; }
 .qc-hd button { -webkit-app-region: no-drag; }
 .qc-avatar { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-md); background: radial-gradient(circle at 35% 30%, var(--bright), var(--fi-orange)); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px rgba(233,179,106,.35); }

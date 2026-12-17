@@ -1,4 +1,5 @@
 import type { QuickBridge, QuickView } from '../shared/quick-panel.js';
+import { limitTone } from '../shared/settings.js';
 import { el, isEnterKey } from './dom.js';
 import { characterSetById } from './character-sets/index.js';
 import { CHARACTER_ROLES, setSprite, type CharacterRole } from './characters.js';
@@ -26,6 +27,24 @@ let draft: 'chat' | 'todo' | 'memo' = 'chat';
 let popOpen = false;
 
 const DRAFT_HINT = { todo: '할 일 한 줄…  (Esc 로 대화로)', memo: '메모…  (Shift+Enter 줄바꿈)' } as const;
+
+/** 한도 막대 한 줄(%만 보인다). 모양은 chat.css 의 .limit 을 쓴다 */
+function limitRow(label: string, w: { readonly percent: number } | null): HTMLElement {
+  const row = el('div', 'limit');
+  const bar = el('span', 'bar');
+  row.append(el('span', 'lbl', label), bar);
+  if (w === null) {
+    row.append(el('span', 'dim', 'Not read yet'));
+    return row;
+  }
+  const pct = Math.max(0, Math.min(100, Math.round(w.percent)));
+  const fill = el('i');
+  fill.style.width = `${pct}%`;
+  fill.className = limitTone(pct);
+  bar.append(fill);
+  row.append(el('span', 'pct', `${pct}%`));
+  return row;
+}
 
 function approvalCard(a: QuickView['approvals'][number]): HTMLElement {
   const card = el('div', 'qc-ask');
@@ -197,6 +216,7 @@ function paint(): void {
       input.placeholder = job.live ? 'Add to this task…  (Enter to send)' : 'Ask a follow-up…  (Enter to send)';
       parts.push(input);
     } else if (v.approvals.length === 0) parts.push(el('div', 'quick-line', 'Nothing running right now.'));
+    if (v.usage !== null) parts.push(el('h4', undefined, 'Usage'), limitRow('Session (5h)', v.usage.session), limitRow('This week', v.usage.weekly));
   } else {
     parts.push(el('h4', undefined, v.mode === 'todo' ? 'Add a todo' : 'Leave a memo'));
     input.placeholder = PLACEHOLDER[v.mode];

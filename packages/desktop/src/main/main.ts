@@ -940,7 +940,7 @@ function drawTray(jobs: readonly { id: string; request: string; status: 'queued'
     items.splice(
       at,
       0,
-      { label: '바탕화면 델피', type: 'checkbox', checked: desk.visible, click: () => (desk.visible ? desk.hide() : desk.show()) },
+      { label: '델피 보이기', type: 'checkbox', checked: desk.visible, click: () => (desk.visible ? desk.hide() : desk.show()) },
       { label: '"델피~" 듣기 (마이크)', type: 'checkbox', checked: desk.micOn, click: () => desk.setMic(!desk.micOn) },
       { type: 'separator' },
     );
@@ -2230,6 +2230,7 @@ function quickNow(): QuickView {
     job: quickJob(jobs, deskDelfi?.lastJobId ?? null),
     chat: quickChat(jobs, quickSession),
     avatar: quickAvatar(settings.chatAvatar, settings.characterSet, settings.deskPetRoles[settings.characterSet]),
+    usage: { session: usage.current().plan?.session ?? null, weekly: usage.current().plan?.weekly ?? null },
   };
 }
 
@@ -2241,12 +2242,11 @@ function refreshQuick(): void {
   if (quickPanel?.visible === true) quickPanel.update(quickNow());
 }
 
-/** 홈(누름)은 허락 기다림이나 도는 일이 있을 때만 연다. 없으면 false(예전처럼 rauha 창). 대화창(우클릭)·할 일·메모는 늘 연다 */
+/** 홈(누름)·대화창(우클릭)·할 일·메모는 늘 연다. 홈에는 허락 기다림·도는 일과 함께 세션·주간 한도가 보인다 */
 function openQuick(mode: QuickMode, anchor: { x: number; y: number; width: number; height: number }): boolean {
   quickMode = mode;
   quickNotice = null;
   const view = quickNow();
-  if (mode === 'home' && view.approvals.length === 0 && view.job?.live !== true) return false;
   quickPanel ??= new QuickPanel({
     preload: join(__dirname, 'quick-preload.cjs'),
     page: join(__dirname, 'renderer', 'quick.html'),

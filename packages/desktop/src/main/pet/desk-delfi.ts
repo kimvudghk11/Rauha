@@ -138,9 +138,9 @@ export class DeskDelfi {
     ipc.on(PET_IPC.hover, (_e, on: unknown) => this.window?.setIgnoreMouseEvents(passesMouseThrough(on === true, this.grab !== null), { forward: true }));
     ipc.on(PET_IPC.click, () => {
       if (this.submitPending()) return;
-      if (this.quick('home')) return;
-      if (this.lastFromScreen && this.lastJob !== null && this.deps.openAsk !== undefined) this.deps.openAsk(this.lastJob);
-      else this.deps.openMain(this.lastJob);
+      // 화면 보고 물은 일의 답이 나왔으면 질문 창을 다시 연다(그 밖에는 빠른 창: 허락·지금 일·한도)
+      if (this.lastFromScreen && this.lastJob !== null && this.deps.openAsk !== undefined && this.pet?.mode !== 'work') this.deps.openAsk(this.lastJob);
+      else if (!this.quick('home')) this.deps.openMain(this.lastJob);
     });
     ipc.on(PET_IPC.menu, () => {
       if (!this.quick('chat')) void this.showMenu();
@@ -501,7 +501,7 @@ export class DeskDelfi {
       { label: this.templates.ready ? '내 목소리로 이름 다시 알려 주기' : '내 목소리로 이름 알려 주기', click: () => this.startTraining() },
       { type: 'separator' },
       { label: '다른 모니터로 보내기', click: () => this.sendToNextDisplay() },
-      { label: '바탕화면 델피 숨기기', click: () => this.hide() },
+      { label: '델피 숨기기', click: () => this.hide() },
     ]).popup({ window: w });
   }
 

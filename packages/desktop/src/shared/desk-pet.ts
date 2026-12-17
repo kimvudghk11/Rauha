@@ -153,7 +153,7 @@ export class DeskPet {
   private roamTo(now: number, rand: () => number): DeskPet {
     const target = clampTo(this.area, this.size, {
       x: Math.round(this.area.x + rand() * (this.area.width - this.size.width)),
-      y: Math.round(this.area.y + rand() * (this.area.height - this.size.height)),
+      y: this.area.y + this.area.height - this.size.height,
     });
     return this.with({ mode: 'roam', target, until: Number.POSITIVE_INFINITY, at: now, facing: target.x < this.pos.x ? 'left' : 'right' });
   }

@@ -48,6 +48,8 @@ export interface QuickView {
   readonly notice: string | null;
   readonly chat: QuickChat;
   readonly avatar: QuickAvatar;
+  /** 구독 한도 세션(5시간)·주간(%만). 아직 못 읽었으면 null */
+  readonly usage: { readonly session: { readonly percent: number; readonly resetsAt: string | null } | null; readonly weekly: { readonly percent: number; readonly resetsAt: string | null } | null } | null;
   /** 델피 기준으로 창이 뜬 쪽(크기 조절 손잡이 자리) */
   readonly side?: QuickSide;
   /** 내가 크기를 정해 뒀는지(정했으면 내용 높이로 줄이지 않는다) */
