@@ -19,11 +19,30 @@ describe('바탕화면 델피', () => {
     expect(pet.target).not.toBeNull();
   });
 
-  it('걸어갈 곳은 늘 바닥(작업표시줄 바로 위) 줄이다', () => {
+  it('걸어갈 곳은 화면 어디든 될 수 있어서 바닥에 붙어 있지 않다', () => {
+    const pet = DeskPet.enter(area, size, 0).step(60_000, fixed(0.1));
+    expect(pet.target?.y).toBeLessThan(area.height - size.height);
+  });
+
+  it('걸어갈 곳은 지금 자리에서 멀지 않다(화면 끝에서 끝으로 왔다 갔다 하지 않는다)', () => {
     for (const r of [0, 0.1, 0.5, 0.9, 1]) {
-      const pet = DeskPet.enter(area, size, 0).step(60_000, fixed(r));
-      expect(pet.target?.y).toBe(area.height - size.height);
+      const start = DeskPet.enter(area, size, 0);
+      const pet = start.step(60_000, fixed(r));
+      expect(Math.abs((pet.target?.x ?? 0) - start.pos.x)).toBeLessThanOrEqual(400);
+      expect(Math.abs((pet.target?.y ?? 0) - start.pos.y)).toBeLessThanOrEqual(250);
     }
+  });
+
+  it('걷다 멈추면 한참(6초 이상) 쉰다', () => {
+    const resting = DeskPet.enter(area, size, 0).step(60_000, fixed(0.5));
+    let pet = resting;
+    let now = 60_000;
+    while (pet.mode === 'roam') {
+      now += 100;
+      pet = pet.step(now, fixed(0.5));
+    }
+    expect(pet.mode).toBe('pause');
+    expect(pet.step(now + 5900, fixed(0.5)).mode).toBe('pause');
   });
 
   it('걸을 때는 목적지 쪽으로 조금씩 움직이고 그쪽을 본다', () => {

@@ -27,6 +27,12 @@ const LISTEN_MS = 8000;
 const CHEER_MS = 4000;
 const NAP_MS = 20_000;
 const NAP_CHANCE = 0.15;
+/** 한 번 걸을 때 지금 자리에서 가로·세로로 갈 수 있는 가장 먼 거리(화면 끝에서 끝으로 왔다 갔다 하지 않게) */
+const ROAM_X = 400;
+const ROAM_Y = 250;
+/** 걷다 멈추면 쉬는 시간(6~20초) */
+const PAUSE_MIN_MS = 6000;
+const PAUSE_SPREAD_MS = 14_000;
 /** 끌려가는 채로 둘 수 있는 가장 긴 시간(놓는 신호를 놓쳐도 영영 붙들려 있지 않게) */
 const HELD_MAX_MS = 60_000;
 const GRUMBLE_MS = 1500;
@@ -147,13 +153,13 @@ export class DeskPet {
   private rest(now: number, rand: () => number): DeskPet {
     const r = rand();
     if (r < NAP_CHANCE) return this.with({ mode: 'nap', target: null, until: now + NAP_MS, at: now });
-    return this.with({ mode: 'pause', target: null, until: now + 2000 + r * 4000, at: now });
+    return this.with({ mode: 'pause', target: null, until: now + PAUSE_MIN_MS + r * PAUSE_SPREAD_MS, at: now });
   }
 
   private roamTo(now: number, rand: () => number): DeskPet {
     const target = clampTo(this.area, this.size, {
-      x: Math.round(this.area.x + rand() * (this.area.width - this.size.width)),
-      y: this.area.y + this.area.height - this.size.height,
+      x: Math.round(this.pos.x + (rand() * 2 - 1) * ROAM_X),
+      y: Math.round(this.pos.y + (rand() * 2 - 1) * ROAM_Y),
     });
     return this.with({ mode: 'roam', target, until: Number.POSITIVE_INFINITY, at: now, facing: target.x < this.pos.x ? 'left' : 'right' });
   }
