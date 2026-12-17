@@ -4,6 +4,7 @@ import { toCsv } from '../shared/db-csv.js';
 import type { DbSchemaGraph } from '../shared/db-diagram.js';
 import { QueryHistory } from '../shared/db-history.js';
 import { DbInputError } from '../shared/db-names.js';
+import { DbScripts } from '../shared/db-scripts.js';
 import { envOf, groupConnections, guessEnv, type DbEnv } from '../shared/db-organize.js';
 import type { DbKind } from '../shared/db-server.js';
 import { SqlStatement } from '../shared/db-sql.js';
@@ -36,8 +37,10 @@ const TIMEOUTS: readonly (readonly [string, string])[] = [
 ];
 const LAST_KEY = 'rauha.db.last';
 const HISTORY_KEY = 'rauha.db.history';
-/** 연결마다 쓰던 SQL(뒤에 연결 id) */
-const SCRIPT_KEY = 'rauha.db.sql.';
+/** 연결마다 스크립트 탭들(JSON, 뒤에 연결 id) */
+const SCRIPT_KEY = 'rauha.db.scripts.';
+/** 예전에 연결마다 하나만 저장하던 SQL(뒤에 연결 id). 읽기만 하고 첫 탭으로 이어받는다 */
+const LEGACY_SQL_KEY = 'rauha.db.sql.';
 /** 접어 둔 연결 그룹 이름들 */
 const CLOSED_GROUPS_KEY = 'rauha.db.closedGroups';
 const KIND_LABEL: Readonly<Record<DbKind, string>> = { sqlite: 'SQLite', mysql: 'MySQL', postgres: 'PostgreSQL' };
@@ -134,6 +137,8 @@ export function buildDb(deps: DbViewDeps) {
   let seq = 0;
   let canSavePasswords = false;
   let history = readHistory();
+  /** 지금 연결의 스크립트 탭들(탭 id 가 편집기 상태의 경로다) */
+  let scripts = DbScripts.initial();
   /** Diagram 재료(연결마다 한 번 읽고, 구조를 바꾸면 버린다) */
   let graph: DbSchemaGraph | null = null;
   let graphLoading = false;
@@ -323,16 +328,22 @@ export function buildDb(deps: DbViewDeps) {
 
   // ── SQL 칸 ──
   const editorHost = el('div', 'db-editor');
-  // DB 마다 쓰던 SQL 을 따로 기억한다(DBeaver 의 연결별 스크립트처럼). 예시 쿼리는 넣지 않는다
+  // DB 마다 스크립트 탭들을 따로 기억한다(DBeaver 의 연결별 스크립트처럼). 예시 쿼리는 넣지 않는다
   const scriptKey = (id: string): string => `${SCRIPT_KEY}${id}`;
+  const saveScripts = (): void => {
+    if (current !== null) store.set(scriptKey(current.id), JSON.stringify(scripts));
+  };
+  /** 편집기의 글을 활성 탭에 옮겨 저장한다 */
+  const syncScript = (): void => {
+    scripts = scripts.withText(editor.textOf(scripts.active().id) ?? '');
+    saveScripts();
+  };
   const editor = new CodeEditor(editorHost, {
-    onChange: () => {
-      if (current !== null) store.set(scriptKey(current.id), (editor.textOf('sql') ?? '').slice(0, 200_000));
-    },
+    onChange: () => syncScript(),
     onCursor: () => undefined,
   });
-  editor.add('sql', '', 'sql', INDENT, false);
-  editor.show('sql');
+  editor.add(scripts.active().id, '', 'sql', INDENT, false);
+  editor.show(scripts.active().id);
   editorHost.addEventListener(
     'keydown',
     (e) => {
@@ -344,8 +355,14 @@ export function buildDb(deps: DbViewDeps) {
     },
     true,
   );
+  // 스크립트 탭 줄(편집기 위): 탭 · × · +
+  const scriptBar = el('div', 'tabs db-scripts');
+  const scriptTabs = new Map<string, HTMLElement>();
+  const addScriptBtn = button('+', 'btn icon sm ghost', () => addScript());
+  addScriptBtn.title = 'New script';
+  addScriptBtn.setAttribute('aria-label', 'New script');
   const runBtn = button('Run', 'btn run', () => void run());
-  runBtn.title = `Run the statement at the cursor, or only the selected text (${RUN_KEY})`;
+  runBtn.title =`Run the statement at the cursor, or only the selected text (${RUN_KEY})`;
   const cancelBtn = button('Cancel', 'btn', () => {
     if (running !== null) void api.cancel(running);
   });
@@ -365,7 +382,7 @@ export function buildDb(deps: DbViewDeps) {
   structPane.hidden = true;
   const sqlStatus = el('div', 'bar db-status');
   const sqlBody = el('div', 'db-result');
-  sqlPanel.append(editorHost, sqlBar, structPane, sqlStatus, sqlBody, cellPaneEl);
+  sqlPanel.append(scriptBar, editorHost, sqlBar, structPane, sqlStatus, sqlBody, cellPaneEl);
 
   // ── Diagram 칸 ──
   const diagram = buildDiagram({
@@ -668,7 +685,7 @@ export function buildDb(deps: DbViewDeps) {
       schema[t.name] = Array.isArray(cols) ? (cols as readonly DbColumnInfo[]).map((x) => x.name) : [];
     }
     // 마지막으로 연 테이블의 컬럼은 테이블 이름 없이도 후보로
-    editor.setSqlAssist('sql', c.kind, schema, table ?? undefined);
+    for (const t of scripts.tabs()) editor.setSqlAssist(t.id, c.kind, schema, table ?? undefined);
   }
 
   /** DBeaver 처럼 메타데이터를 미리 읽어 컬럼 자동 완성을 채운다(테이블 80개까지, 하나씩, 다른 DB 로 옮기면 멈춤) */
@@ -765,6 +782,7 @@ export function buildDb(deps: DbViewDeps) {
   }
   function paintMain(): void {
     paintSub();
+    paintScripts();
     const ph = placeholder();
     runBtn.disabled = ph !== null || running !== null;
     if (ph !== null) {
@@ -791,6 +809,106 @@ export function buildDb(deps: DbViewDeps) {
     paintSub();
     if (next === 'sql') editor.focus();
     if (next === 'diagram') void loadGraph();
+  }
+
+  // ── 스크립트 탭 ──
+  /** 이 연결의 저장된 탭들로 편집기를 채운다(예전 단일 SQL 은 첫 탭으로 이어받는다) */
+  function loadScripts(c: DbConnectionView): void {
+    for (const t of scripts.tabs()) editor.remove(t.id);
+    const saved = store.get(scriptKey(c.id));
+    const legacy = store.get(`${LEGACY_SQL_KEY}${c.id}`);
+    scripts = DbScripts.parse(saved, legacy);
+    for (const t of scripts.tabs()) {
+      editor.add(t.id, t.text, 'sql', INDENT, false);
+      editor.setSqlAssist(t.id, c.kind, {});
+    }
+    editor.show(scripts.active().id);
+    if (saved === null && legacy !== null) saveScripts();
+  }
+  function paintScripts(): void {
+    scriptBar.replaceChildren();
+    scriptTabs.clear();
+    for (const t of scripts.tabs()) {
+      const wrap = el('div', 'db-script');
+      const tab = el('button', 'tab sm');
+      tab.type = 'button';
+      tab.title = `${t.name} (double-click or F2 to rename)`;
+      tab.append(el('span', 'db-name', t.name));
+      tab.addEventListener('click', () => pickScript(t.id));
+      tab.addEventListener('dblclick', () => void renameScript(t.id));
+      tab.addEventListener('keydown', (e) => {
+        if (e.key === 'F2') {
+          e.preventDefault();
+          void renameScript(t.id);
+        }
+      });
+      const close = button('×', 'btn icon sm ghost', () => void closeScript(t.id));
+      close.title = `Close ${t.name}`;
+      close.setAttribute('aria-label', `Close ${t.name}`);
+      wrap.append(tab, close);
+      scriptTabs.set(t.id, tab);
+      scriptBar.append(wrap);
+    }
+    addScriptBtn.disabled = current === null || scripts.isFull();
+    scriptBar.append(addScriptBtn);
+    markScript();
+  }
+  /** 활성 탭 표시만 바꾼다(탭을 다시 그리지 않아 더블클릭이 끊기지 않는다) */
+  function markScript(): void {
+    for (const [id, b] of scriptTabs) b.classList.toggle('on', id === scripts.active().id);
+  }
+  function pickScript(id: string): void {
+    if (current === null || id === scripts.active().id) return;
+    scripts = scripts.select(id);
+    editor.show(id);
+    saveScripts();
+    markScript();
+    editor.focus();
+  }
+  function addScript(): void {
+    if (current === null || scripts.isFull()) return;
+    scripts = scripts.add();
+    const t = scripts.active();
+    editor.add(t.id, '', 'sql', INDENT, false);
+    applyAssist();
+    editor.show(t.id);
+    saveScripts();
+    paintScripts();
+    editor.focus();
+  }
+  async function renameScript(id: string): Promise<void> {
+    const t = scripts.tabs().find((x) => x.id === id);
+    if (current === null || t === undefined) return;
+    const c = current;
+    const r = await askDialog({ title: 'Rename script', input: { label: 'Name', value: t.name }, okLabel: 'Rename' });
+    if (!r.ok || current !== c) return;
+    const next = scripts.rename(id, r.value);
+    if (next === scripts) return say('That name is empty or already used by another script on this connection.');
+    scripts = next;
+    saveScripts();
+    paintScripts();
+  }
+  async function closeScript(id: string): Promise<void> {
+    const t = scripts.tabs().find((x) => x.id === id);
+    if (current === null || t === undefined) return;
+    if ((editor.textOf(id) ?? t.text).trim() !== '') {
+      const c = current;
+      const r = await askDialog({ title: `Close ${t.name}?`, body: 'The text of this script is deleted.', okLabel: 'Close', danger: true });
+      if (!r.ok || current !== c) return;
+    }
+    const before = scripts.active().id;
+    editor.remove(id);
+    scripts = scripts.close(id);
+    const a = scripts.active();
+    // 마지막 탭을 닫으면 새 빈 탭이 생긴다
+    if (!editor.has(a.id)) {
+      editor.add(a.id, a.text, 'sql', INDENT, false);
+      applyAssist();
+    }
+    if (a.id !== before) editor.show(a.id);
+    saveScripts();
+    paintScripts();
+    editor.focus();
   }
 
   function openForm(kind: 'new' | 'edit' | 'copy', c?: DbConnectionView): void {
@@ -865,9 +983,8 @@ export function buildDb(deps: DbViewDeps) {
     openTables.clear();
     status.set(c.id, 'busy');
     store.set(LAST_KEY, c.id);
-    // 이 DB 에서 쓰던 SQL 을 꺼낸다(처음이면 빈 칸). 자동 완성은 테이블을 읽은 뒤 채운다
-    editor.replace('sql', store.get(scriptKey(c.id)) ?? '', 'sql', INDENT, false);
-    editor.setSqlAssist('sql', c.kind, {});
+    // 이 DB 에서 쓰던 스크립트 탭들을 꺼낸다(처음이면 빈 탭 하나). 자동 완성은 테이블을 읽은 뒤 채운다
+    loadScripts(c);
     sqlBody.replaceChildren();
     structPane.hidden = true;
     paintFiles();
@@ -1056,7 +1173,8 @@ export function buildDb(deps: DbViewDeps) {
     showMenu(historyBtn, items.length === 0 ? [{ heading: 'No queries yet on this connection' }] : [
       { heading: 'Recent queries — pick one to put it in the editor' },
       ...items.map((i) => ({ label: QueryHistory.oneLine(i.sql), pick: () => {
-        editor.replace('sql', i.sql, 'sql', INDENT, false);
+        editor.replace(scripts.active().id, i.sql, 'sql', INDENT, false);
+        syncScript();
         editor.focus();
       } })),
     ]);
@@ -1095,7 +1213,7 @@ export function buildDb(deps: DbViewDeps) {
     if (running !== null) return;
     if (current === null) return paintRun('', { kind: 'bad-input', title: 'No database open', message: 'Add a SQLite file or a server first.', help: null });
     const range = editor.cursorRange();
-    const text = override ?? statementAt(editor.textOf('sql') ?? '', range.head, range.from === range.to ? null : range);
+    const text = override ?? statementAt(editor.textOf(scripts.active().id) ?? '', range.head, range.from === range.to ? null : range);
     if (text === '') return paintRun('', { kind: 'bad-input', title: 'Nothing to run', message: 'Type a SQL statement first.', help: null });
     let statement: SqlStatement;
     try {
