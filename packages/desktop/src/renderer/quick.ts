@@ -1,8 +1,11 @@
 import type { QuickBridge, QuickView } from '../shared/quick-panel.js';
+import { answerMarkdown } from '../shared/answer-markdown.js';
+import { parseMarkdown } from '../shared/markdown.js';
 import { limitTone } from '../shared/settings.js';
 import { el, isEnterKey } from './dom.js';
 import { characterSetById } from './character-sets/index.js';
 import { CHARACTER_ROLES, setSprite, type CharacterRole } from './characters.js';
+import { renderMarkdown } from './markdown-view.js';
 import { paintSpriteFace } from './pixel-art.js';
 
 /** 델피 빠른 창 화면. 글은 전부 textContent 로만 넣는다. */
@@ -78,6 +81,9 @@ function avatar(v: QuickView, cls: string): HTMLElement {
   return box;
 }
 
+/** 고정했거나 작은 창으로 접어 둔 대화창은 Esc 로 안 닫힌다 */
+const holdsOpen = (): boolean => view?.mode === 'chat' && (view.pinned === true || view.collapsed === true);
+
 function pinButton(on: boolean): HTMLButtonElement {
   const b = btn('📌', on ? 'qc-icon qc-pin on' : 'qc-icon qc-pin', () => quick.pin(!on));
   b.title = on ? '고정 풀기 (다른 곳을 눌러도 닫힘)' : '창 고정 (다른 곳을 눌러도 안 닫힘)';
@@ -102,9 +108,16 @@ function paintChat(v: QuickView): void {
     b.title = title;
     return b;
   };
-  head.append(avatar(v, 'qc-avatar'), who, el('span', 'qc-gap'), pick, icon('⤢', 'rauha 큰 창', () => quick.openMain(c.replyTo)), pinButton(v.pinned === true), icon('⋯', '메뉴', () => quick.menu()), icon('✕', '닫기 (Esc)', () => quick.hide()));
+  const compact = v.collapsed === true;
+  const fold = icon(compact ? '▢' : '▁', compact ? '펼치기' : '작은 창으로 접기', () => {
+    draft = 'chat';
+    popOpen = false;
+    quick.collapse(!compact);
+  });
+  if (compact) head.append(avatar(v, 'qc-avatar'), who, el('span', 'qc-gap'), fold, icon('⤢', 'rauha 큰 창', () => quick.openMain(c.replyTo)), icon('✕', '닫기', () => quick.hide()));
+  else head.append(avatar(v, 'qc-avatar'), who, el('span', 'qc-gap'), pick, fold, icon('⤢', 'rauha 큰 창', () => quick.openMain(c.replyTo)), pinButton(v.pinned === true), icon('⋯', '메뉴', () => quick.menu()), icon('✕', '닫기 (Esc)', () => quick.hide()));
   const parts: HTMLElement[] = [head];
-  if (popOpen) {
+  if (popOpen && !compact) {
     const pop = el('div', 'qc-pop');
     const choose = (id: string | null) => () => {
       popOpen = false;
@@ -122,7 +135,7 @@ function paintChat(v: QuickView): void {
   for (const a of v.approvals) parts.push(approvalCard(a));
   const msgs = el('div', 'qc-msgs');
   if (c.messages.length === 0) msgs.append(el('div', 'qc-empty', `${name}에게 무엇이든 말해 보세요. 일은 팀에 맡기고, 여기서 계속 이어 갈 수 있어요.`));
-  for (const m of c.messages) {
+  for (const m of compact ? c.messages.slice(-1) : c.messages) {
     const bub = el('div', 'qc-bub', m.reply);
     if (m.live) {
       bub.textContent = '';
@@ -130,9 +143,17 @@ function paintChat(v: QuickView): void {
       line.append(el('span', 'qc-spin'), el('span', undefined, m.reply));
       bub.append(line);
     } else if (m.stopped) bub.classList.add('stopped');
+    else {
+      const md = renderMarkdown(parseMarkdown(answerMarkdown(m.reply)), { path: '', loadImage: () => Promise.reject(new Error('No images in answers')) });
+      md.classList.add('md-chat');
+      bub.textContent = '';
+      bub.classList.add('md-on');
+      bub.append(md);
+    }
     const ai = el('div', 'qc-ai');
     ai.append(avatar(v, 'qc-avatar sm'), bub);
-    msgs.append(el('div', 'qc-me', m.me), ai);
+    if (!compact) msgs.append(el('div', 'qc-me', m.me));
+    msgs.append(ai);
   }
   parts.push(msgs);
   if (v.notice !== null) parts.push(el('div', 'quick-notice qc-notice', v.notice));
@@ -146,18 +167,20 @@ function paintChat(v: QuickView): void {
   chips.append(chip('＋ 할 일', draft === 'todo', toggle('todo')), chip('✎ 메모', draft === 'memo', toggle('memo')), chip('↗ 탭 · Docker', false, () => quick.menu()));
   const box = el('div', 'qc-cmp');
   input.placeholder = draft === 'chat' ? `${name}에게 말하기…` : DRAFT_HINT[draft];
-  input.rows = draft === 'memo' ? 3 : 2;
+  input.rows = compact ? 1 : draft === 'memo' ? 3 : 2;
   const row = el('div', 'qc-row');
   const target = draft === 'chat' ? (c.session === null ? '→ Main' : '→ 이 세션') : draft === 'todo' ? '→ 할 일' : '→ 메모';
   row.append(el('span', 'qc-target', target), el('span', 'qc-gap'), el('span', 'qc-hint', 'Enter 보내기'), btn('↑', 'qc-send', send));
   box.append(input, row);
-  parts.push(chips, box);
+  if (!compact) parts.push(chips);
+  parts.push(box);
   root.classList.add('chat');
-  root.classList.toggle('sized', v.sized === true);
-  parts.push(resizeGrip(v.side === 'above' ? 'top' : 'bottom'));
+  root.classList.toggle('compact', compact);
+  root.classList.toggle('sized', v.sized === true && !compact);
+  if (!compact) parts.push(resizeGrip(v.side === 'above' ? 'top' : 'bottom'));
   root.replaceChildren(...parts);
   msgs.scrollTop = msgs.scrollHeight;
-  if (v.sized !== true) requestAnimationFrame(() => quick.fit(root.offsetHeight + 24));
+  if (v.sized !== true || compact) requestAnimationFrame(() => quick.fit(root.offsetHeight + 24));
 }
 
 /** 대화창 모서리 손잡이: 끌면 크기를 바꾸고, 두 번 누르면 자동 크기로 돌아간다. 델피 반대쪽 모서리에 둔다 */
@@ -201,7 +224,7 @@ function paint(): void {
   const v = view;
   if (v === null) return;
   if (v.mode === 'chat') return paintChat(v);
-  root.classList.remove('chat');
+  root.classList.remove('chat', 'compact');
   const parts: HTMLElement[] = [];
   if (v.mode === 'home') {
     if (v.approvals.length > 0) {
@@ -256,7 +279,7 @@ input.addEventListener('keydown', (e) => {
     if (view?.mode === 'chat' && draft !== 'chat') {
       draft = 'chat';
       paint();
-    } else if (!(view?.mode === 'chat' && view.pinned === true)) quick.hide();
+    } else if (!holdsOpen()) quick.hide();
     return;
   }
   if (!isEnterKey(e) || e.shiftKey) return;
@@ -264,5 +287,5 @@ input.addEventListener('keydown', (e) => {
   send();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && e.target !== input && !(view?.mode === 'chat' && view.pinned === true)) quick.hide();
+  if (e.key === 'Escape' && e.target !== input && !holdsOpen()) quick.hide();
 });

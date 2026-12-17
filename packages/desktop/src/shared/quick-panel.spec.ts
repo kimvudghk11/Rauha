@@ -28,6 +28,14 @@ describe('델피 빠른 창에 보일 일', () => {
     expect(line.endsWith('…')).toBe(true);
   });
 
+  it('대화창 답은 600자를 넘어도 마크다운이 끊기지 않게 4000자까지 남긴다', () => {
+    const t = (result: string) => ({ ...job('a', 'done', { result }), queuedAt: '2026-12-17T00:00:00Z', thread: null, inTask: true });
+    expect(quickChat([t('가'.repeat(3000))], null).messages[0]!.reply.length).toBe(3000);
+    const cut = quickChat([t('가'.repeat(5000))], null).messages[0]!.reply;
+    expect(cut.length).toBe(4000);
+    expect(cut.endsWith('…')).toBe(true);
+  });
+
   it('빠른 창 통로는 quick: 으로 시작하는 것뿐이다', () => {
     expect(isQuickChannel('quick:answer')).toBe(true);
     expect(isQuickChannel('approval:answer')).toBe(false);
@@ -154,5 +162,16 @@ describe('대화창 고정(pin)', () => {
     expect(keepsQuickOpen(true, 'todo')).toBe(false);
     expect(keepsQuickOpen(true, 'memo')).toBe(false);
     expect(keepsQuickOpen(true, undefined)).toBe(false);
+  });
+  it('작은 창으로 접은 대화창은 고정하지 않아도 포커스를 잃어도 닫지 않는다', () => {
+    expect(keepsQuickOpen(false, 'chat', true)).toBe(true);
+  });
+  it('접기도 대화창에만 적용한다', () => {
+    expect(keepsQuickOpen(false, 'home', true)).toBe(false);
+    expect(keepsQuickOpen(false, 'todo', true)).toBe(false);
+    expect(keepsQuickOpen(false, undefined, true)).toBe(false);
+  });
+  it('접지도 고정하지도 않았으면 닫는다', () => {
+    expect(keepsQuickOpen(false, 'chat', false)).toBe(false);
   });
 });

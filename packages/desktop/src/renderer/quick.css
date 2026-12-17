@@ -52,6 +52,16 @@ html, body { height: 100%; }
 .qc-ai { display: flex; gap: 8px; align-items: flex-start; }
 .qc-bub { max-width: 82%; padding: 8px 11px; border-radius: 4px 14px 14px 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); color: var(--text); line-height: 18px; white-space: pre-wrap; word-break: break-word; }
 .qc-bub.stopped { color: var(--dim); }
+.qc-bub.md-on { white-space: normal; min-width: 0; }
+.qc-bub .md-chat { max-width: none; margin: 0; font-size: inherit; line-height: 1.6; }
+.qc-bub .md-chat > :last-child { margin-bottom: 0; }
+.qc-bub .md-chat h1, .qc-bub .md-chat h2 { font-size: 1.15em; margin: 1em 0 .4em; padding-bottom: .2em; }
+.qc-bub .md-chat h3, .qc-bub .md-chat h4 { font-size: 1.05em; margin: .9em 0 .35em; }
+.qc-bub .md-chat > :first-child { margin-top: 0; }
+.qc-bub .md-chat p, .qc-bub .md-chat ul, .qc-bub .md-chat ol, .qc-bub .md-chat .md-table, .qc-bub .md-chat .md-pre { margin-bottom: var(--s2); }
+.qc-bub .md-chat th, .qc-bub .md-chat td { padding: 3px var(--s2); }
+.qc-bub .md-chat li > p { margin: 0; }
+.qc-bub .md-chat strong { color: var(--bright); }
 .qc-task { display: flex; align-items: center; gap: 7px; font-size: var(--fs-xs); color: var(--dim); }
 .qc-spin { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); border-top-color: var(--accent); animation: qc-spin .9s linear infinite; }
 @keyframes qc-spin { to { transform: rotate(360deg); } }
@@ -67,6 +77,15 @@ html, body { height: 100%; }
 .qc-target { font-size: var(--fs-xs); color: var(--dim); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 1px 9px; }
 .qc-hint { font-size: var(--fs-xs); color: var(--dim); opacity: .7; }
 .qc-send { width: 26px; height: 26px; border-radius: 50%; border: none; cursor: pointer; color: var(--bright); font-size: var(--fs-sm); background: var(--accent); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* 작은 창으로 접은 대화창: 마지막 답 · 입력칸만 */
+.quick.chat.compact .qc-hd { padding: 8px 8px 6px 12px; }
+.quick.chat.compact .qc-msgs { min-height: 0; max-height: 120px; padding: 4px 12px; }
+.quick.chat.compact .qc-bub { max-width: 100%; }
+.quick.chat.compact .qc-cmp { margin: 0 10px 10px; padding: 6px 8px; display: flex; align-items: center; gap: 6px; }
+.quick.chat.compact .qc-cmp .quick-input { flex: 1; min-height: 24px; }
+.quick.chat.compact .qc-row { margin-top: 0; }
+.quick.chat.compact .qc-target, .quick.chat.compact .qc-hint { display: none; }
 
 /* 크기를 직접 정한 대화창: 창 높이를 채우고 대화 칸이 남는 높이를 가진다 */
 .quick.chat.sized { height: calc(100% - 24px); }

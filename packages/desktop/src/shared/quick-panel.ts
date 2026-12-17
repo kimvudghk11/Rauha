@@ -21,10 +21,15 @@ export const QUICK_IPC = {
   resize: 'quick:resize',
   /** 창 → main: 대화창 고정 켜기·끄기(켜면 포커스를 잃어도 닫히지 않는다) */
   pin: 'quick:pin',
+  /** 창 → main: 대화창을 작은 창으로 접기·펼치기(접은 동안도 포커스를 잃어도 닫히지 않는다) */
+  collapse: 'quick:collapse',
 } as const;
 
-/** 고정은 대화창에만 적용한다. 홈·할 일·메모는 포커스를 잃으면 늘 닫힌다 */
-export const keepsQuickOpen = (pinned: boolean, mode: QuickMode | undefined): boolean => pinned && mode === 'chat';
+/** 고정·접기는 대화창에만 적용한다. 홈·할 일·메모는 포커스를 잃으면 늘 닫힌다 */
+export const keepsQuickOpen = (pinned: boolean, mode: QuickMode | undefined, collapsed = false): boolean => (pinned || collapsed) && mode === 'chat';
+
+/** 접은 대화창 너비(높이는 내용에 맞춘다) */
+export const QUICK_COMPACT_WIDTH = 320;
 
 export const isQuickChannel = (channel: string): boolean => channel.startsWith('quick:');
 
@@ -61,6 +66,8 @@ export interface QuickView {
   readonly sized?: boolean;
   /** 대화창을 고정해 뒀는지(고정하면 포커스를 잃거나 Esc 를 눌러도 닫히지 않고 ✕ 로만 닫힌다) */
   readonly pinned?: boolean;
+  /** 대화창을 작은 창으로 접어 뒀는지(접으면 마지막 답과 입력칸만 보이고, 고정처럼 안 닫힌다) */
+  readonly collapsed?: boolean;
 }
 
 /** 대화창 동그라미·이름: role 캐릭터의 이름을 쓰고, image 가 있으면 동그라미만 그 그림 */
@@ -108,6 +115,7 @@ export interface QuickBridge {
   fit(height: number): void;
   resize(width: number, height: number): void;
   pin(on: boolean): void;
+  collapse(on: boolean): void;
   onView(listener: (view: QuickView) => void): void;
 }
 
@@ -142,6 +150,8 @@ export function quickJob(jobs: readonly JobFacts[], preferId: string | null): Qu
 }
 
 const REPLY_MAX = 600;
+/** 답은 마크다운(표·코드 블록)이 중간에 끊기지 않게 더 길게 둔다 */
+const ANSWER_MAX = 4000;
 const SHOWN = 6;
 const SESSIONS = 8;
 const isLive = (j: JobFacts): boolean => j.status === 'queued' || j.status === 'running' || j.status === 'waiting';
@@ -153,7 +163,7 @@ export function quickChat(jobs: readonly TurnFacts[], session: string | null): Q
   const roots = byTime.filter((j) => j.thread === null);
   const picked = session !== null && roots.some((r) => r.id === session) ? session : null;
   const turns = picked === null ? byTime : byTime.filter((j) => j.id === picked || (j.thread === picked && j.inTask));
-  const reply = (j: TurnFacts): string => clip((isLive(j) ? (j.lastLine ?? 'Working…') : j.status === 'stopped' ? (j.stopReason ?? 'Stopped') : (j.result ?? 'Done')).trim(), REPLY_MAX);
+  const reply = (j: TurnFacts): string => clip((isLive(j) ? (j.lastLine ?? 'Working…') : j.status === 'stopped' ? (j.stopReason ?? 'Stopped') : (j.result ?? 'Done')).trim(), ANSWER_MAX);
   return {
     session: picked,
     title: picked === null ? 'Main' : short(roots.find((r) => r.id === picked)!.request),
