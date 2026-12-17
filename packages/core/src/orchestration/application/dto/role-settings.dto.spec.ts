@@ -4,14 +4,19 @@ import { RoleOverridesDto } from './role-overrides.dto.js';
 import { REQUIRED_ROLES, RoleSettingsDto } from './role-settings.dto.js';
 
 describe('RoleSettingsDto', () => {
-  it('기본값: 접수·테스트는 sonnet medium(테스트는 정해 준 동작을 쓰는 일이라 깊게 생각할 필요가 적다), 구현은 sonnet high(haiku 는 쓰지 않는다)', () => {
+  it('기본값: 접수·테스트·구현은 sonnet medium(haiku 는 쓰지 않는다)', () => {
     const roles = RoleSettingsDto.defaults();
     expect(roles.get('intake')).toMatchObject({ tier: 'sonnet', effort: 'medium' });
     expect(roles.get('tester')).toMatchObject({ tier: 'sonnet', effort: 'medium' });
-    expect(roles.get('implementer')).toMatchObject({ tier: 'sonnet', effort: 'high' });
+    expect(roles.get('implementer')).toMatchObject({ tier: 'sonnet', effort: 'medium' });
     expect(roles.entries().every((e) => (e.tier as string) !== 'haiku')).toBe(true);
     expect(roles.get('implementer').tools).toContain('Bash');
     expect(roles.get('intake').tools).not.toContain('Write');
+  });
+
+  it('어느 역할의 기본 effort 도 medium 을 넘지 않는다(팀이 여럿 돌 때 세션 한도가 빨리 닳아서 한 단계 낮췄다)', () => {
+    const tooDeep = RoleSettingsDto.defaults().entries().filter((e) => e.effort === 'high' || e.effort === 'xhigh' || e.effort === 'max');
+    expect(tooDeep.map((e) => e.role)).toEqual([]);
   });
 
   it('메인 채팅(지배인)은 넘기고 확인하는 조율이라 effort medium·턴 100 이내로 시작한다(깊은 생각은 팀원 몫)', () => {
@@ -28,7 +33,7 @@ describe('RoleSettingsDto', () => {
 
   it('구현 시니어(opus)·마지막 시도(fable)는 주니어보다 예산 상한이 크다', () => {
     const roles = RoleSettingsDto.defaults();
-    expect(roles.forAssignment('implementer', 'opus')).toMatchObject({ tier: 'opus', effort: 'high', maxBudgetUsd: 4 });
+    expect(roles.forAssignment('implementer', 'opus')).toMatchObject({ tier: 'opus', effort: 'medium', maxBudgetUsd: 4 });
     expect(roles.forAssignment('implementer', 'fable')).toMatchObject({ tier: 'fable', maxBudgetUsd: 5 });
     expect(roles.forAssignment('implementer', 'sonnet')).toMatchObject({ tier: 'sonnet', maxBudgetUsd: 2 });
   });
@@ -45,16 +50,16 @@ describe('RoleSettingsDto', () => {
 
   it('리뷰어는 구현보다 한 단계 위인 opus이고 파일을 쓰는 도구가 없다', () => {
     const reviewer = RoleSettingsDto.defaults().get('reviewer');
-    expect(reviewer).toMatchObject({ tier: 'opus', effort: 'high' });
+    expect(reviewer).toMatchObject({ tier: 'opus', effort: 'medium' });
     expect(reviewer.tools).toContain('Read');
     for (const tool of ['Edit', 'Write', 'Bash']) expect(reviewer.tools).not.toContain(tool);
   });
 
-  it('라우터는 도구 없는 sonnet, 답변 팀원은 파일을 쓰지 않는 sonnet high, 더 깊게는 opus', () => {
+  it('라우터는 도구 없는 sonnet, 답변 팀원은 파일을 쓰지 않는 sonnet medium, 더 깊게는 opus', () => {
     const roles = RoleSettingsDto.defaults();
     expect(roles.get('router')).toMatchObject({ tier: 'sonnet', effort: 'low', tools: [] });
-    expect(roles.get('answerer')).toMatchObject({ tier: 'sonnet', effort: 'high' });
-    expect(roles.deeperAnswerer()).toMatchObject({ tier: 'opus', effort: 'high' });
+    expect(roles.get('answerer')).toMatchObject({ tier: 'sonnet', effort: 'medium' });
+    expect(roles.deeperAnswerer()).toMatchObject({ tier: 'opus', effort: 'medium' });
     expect(roles.lightAnswerer().plugins).toBe(false);
     expect(roles.get('answerer').plugins).toBeUndefined();
     expect(roles.get('answerer').tools).not.toContain('Write');
@@ -78,7 +83,7 @@ describe('RoleSettingsDto', () => {
     // 명령 결과를 묻는 질문("테스트 돌려봐", "지금 브랜치 뭐야")은 사용자에게 시키지 않고 직접 돌린다.
     expect(answerer.tools).toContain('Bash');
     expect(answerer.tools).not.toContain('Edit');
-    expect(answerer.effort).toBe('high');
+    expect(answerer.effort).toBe('medium');
     expect(answerer.maxTurns).toBeGreaterThanOrEqual(25);
   });
 

@@ -1,5 +1,14 @@
 # 변경 이력
 
+## 2026-12-17 팀원 기본 effort 를 한 단계 낮춤(high → medium)
+
+- 왜: 팀이 2~3개 동시에 돌 때 세션 한도가 몇 분 만에 19% → 41% 로 올랐다(사용자 보고). 원인을 재 보지는 못했고(작업별 사용량 기록을 찾지 못함), 사용자가 "effort 를 한 단계 낮추자"고 정했다.
+- 무엇을: `role-settings.dto.ts` 기본값에서 `effort: 'high'` 였던 역할 38개를 모두 `medium` 으로(구현·리뷰·설계·디버깅·보안·답변·부서 팀원 등). 모델 등급·턴 상한·예산은 그대로. 이미 medium·low 였던 역할은 그대로.
+- 그대로 둔 것: 분석의 설계·계획 호출 `forBlueprint` 는 설계 팀원을 high 로 올리는 별도 규칙이라 건드리지 않았다. 사용자가 팀 설정에서 직접 고른 effort·환경 변수 `RAUHA_ROLE_*` 값은 그대로 따른다.
+- 영향: 깊게 생각해야 하는 일(큰 설계·어려운 디버깅)의 답이 얕아질 수 있다. 그럴 때는 팀 설정에서 그 역할만 high 로 올리면 된다.
+- 시험: `role-settings.dto.spec.ts` 에 "어느 역할의 기본 effort 도 medium 을 넘지 않는다" 추가(실패 확인 후 변경). 예전 high 를 기대하던 시험 6개를 medium 으로 고침(`role-settings.dto.spec`, `chat-session.spec`, `team-settings-store.spec`). `yarn typecheck` 통과, `yarn test` 543개 파일 6741개 통과(16개 skip).
+- 미검증: 실제로 세션 한도가 얼마나 덜 닳는지(재 보지 않음), 답 품질 변화.
+
 ## 2026-12-17 v0.3.44 배포
 
 - 이번 버전에 들어가는 것: DB 탭 SQL 스크립트 탭 여러 개, API 탭 "코드로 복사"(cURL·fetch·axios·Python), 델피 우클릭 대화창 고정(📌). 각 변경의 시험·미검증은 아래 각 항목에.

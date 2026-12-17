@@ -12,7 +12,7 @@ describe('memberInfos', () => {
     const infos = memberInfos();
     expect([...infos.map((i) => i.role)].sort()).toEqual([...MEMBER_ROLES].sort());
     expect(infos).toHaveLength(50);
-    expect(infos.find((i) => i.role === 'reviewer')).toMatchObject({ title: 'Reviewer', required: true, defaults: { tier: 'opus', effort: 'high' } });
+    expect(infos.find((i) => i.role === 'reviewer')).toMatchObject({ title: 'Reviewer', required: true, defaults: { tier: 'opus', effort: 'medium' } });
     expect(infos.find((i) => i.role === 'reviewer')!.defaults.tools).not.toContain('Write');
     expect(infos.find((i) => i.role === 'marketer')!.required).toBe(false);
   });

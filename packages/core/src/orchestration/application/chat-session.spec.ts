@@ -1955,10 +1955,10 @@ describe('ChatSession — 가벼운 질문 (light)', () => {
     expect(deep).toMatchObject({ kind: 'answer', canGoDeeper: false });
   });
 
-  it('저장소를 읽는 보통 질문은 sonnet(high)이 먼저 답한다(opus 는 더 깊게 물을 때만)', async () => {
+  it('저장소를 읽는 보통 질문은 sonnet(medium)이 먼저 답한다(opus 는 더 깊게 물을 때만)', async () => {
     const team = new FakeTeam({ router: [route('question', false, null, { depth: 'deep' })], answerer: [answer] });
     await session({ team }).handle('이 함수 어디서 써?');
-    expect(team.calls.find((c) => c.role === 'answerer')).toMatchObject({ tier: 'sonnet', effort: 'high' });
+    expect(team.calls.find((c) => c.role === 'answerer')).toMatchObject({ tier: 'sonnet', effort: 'medium' });
   });
 
   it('더 깊게 알아보면 라우터 없이 한 단계 위(opus)가 같은 말에 다시 답한다', async () => {
