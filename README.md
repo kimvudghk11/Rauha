@@ -18,7 +18,7 @@
 | 모델이 레포를 하나씩 뒤지다 빠뜨린다 | **rauha 도구 14개**(mcp__rauha__*): 모든 레포 변경·코드 검색·CI·의존성·표 읽기를 rauha가 직접 읽어 준다 |
 | 모르는 것도 아는 척 | 모르는 칸은 지어내지 않고 **"모름"** 이라고 쓴다. 화면에 금액도 없다 |
 
-- **바로 내려받기(로그인 필요 없음)**: [Windows](https://github.com/kimvudghk11/rauha/releases/download/v0.3.36/rauha-Setup-0.3.36-x64.exe) · [Mac Apple 칩](https://github.com/kimvudghk11/rauha/releases/download/v0.3.36/rauha-0.3.36-mac-arm64.dmg) · [Mac 인텔](https://github.com/kimvudghk11/rauha/releases/download/v0.3.36/rauha-0.3.36-mac-x64.dmg) — 설치 방법은 아래 "설치"
+- **바로 내려받기(로그인 필요 없음)**: [Windows](https://github.com/kimvudghk11/rauha/releases/download/v0.3.46/rauha-Setup-0.3.46-x64.exe) · [Mac Apple 칩](https://github.com/kimvudghk11/rauha/releases/download/v0.3.46/rauha-0.3.46-mac-arm64.dmg) · [Mac 인텔](https://github.com/kimvudghk11/rauha/releases/download/v0.3.46/rauha-0.3.46-mac-x64.dmg) — 설치 방법은 아래 "설치"
 - 사용 안내(한 장): [docs/desktop-guide.md](docs/desktop-guide.md) · 되는 것과 아직 안 되는 것: [docs/release-checklist.md](docs/release-checklist.md)
 
 ## 무엇을 하나
@@ -33,6 +33,8 @@
 - **규칙 탭**: "항상 지킬 것 / 묻지 않고 할 것 / 꼭 허락받을 것"을 범위와 함께 적는다. 말로 적으면 정리해 준다.
 - **코드 탭(레포 목록·파일 조작 포함) · git 탭**: 코드 탭 탐색기에서 레포별 브랜치·원격과의 차이·바뀐 파일을 보고 파일을 만들고 이름 바꾸고 옮기고 휴지통으로 보내며,  git 탭에서는 GitHub Desktop처럼 변경 보기, hunk·줄 단위 스테이지, 커밋, 브랜치, fetch/pull/push, 히스토리, 충돌 풀기, PR 열기를 한다.
 - **설정**: Claude 계정 바꾸기(Claude Code 설정 폴더 하나 = 계정 하나), 세션·주간 사용 한도 %, 알림, 창 배치(너비 4단계 반응형), 보호 브랜치, 동시 실행 수. 화면에 금액은 나오지 않는다.
+- **바탕화면 델피**: 델피가 화면을 천천히 돌아다니고, "델피~" 하고 부르거나 눌러서 일을 맡긴다. 우클릭하면 작은 대화창이 열리고 📌로 고정하면 다른 창을 눌러도 닫히지 않는다. 모니터가 여럿이면 다른 모니터로 보낼 수 있다.
+- **DB 탭·API 탭**: DB 탭은 SQL 스크립트 탭을 여러 개 열고, API 탭은 요청을 cURL·fetch·axios·Python 코드로 복사한다.
 - **새 버전 알림**: 새 버전이 나오면 위쪽에 알려 주고 내 컴퓨터용 설치 파일을 내려받게 한다(자동 설치는 없다).
 - **만드는 중**: 코드·할 일·기록·명령어 탭, 팀원별 설정, 정보 저장(내 AWS)은 순서대로 열고 있다(되는 것은 [점검표](docs/release-checklist.md)).
 
@@ -46,9 +48,9 @@
 
 | 내 컴퓨터 | 내려받기 | 크기 |
 | --- | --- | --- |
-| Windows | [rauha-Setup-0.3.36-x64.exe](https://github.com/kimvudghk11/rauha/releases/download/v0.3.36/rauha-Setup-0.3.36-x64.exe) | 338MB |
-| Mac (Apple 칩, M1 이상) | [rauha-0.3.36-mac-arm64.dmg](https://github.com/kimvudghk11/rauha/releases/download/v0.3.36/rauha-0.3.36-mac-arm64.dmg) | 335MB |
-| Mac (인텔) | [rauha-0.3.36-mac-x64.dmg](https://github.com/kimvudghk11/rauha/releases/download/v0.3.36/rauha-0.3.36-mac-x64.dmg) | 346MB |
+| Windows | [rauha-Setup-0.3.46-x64.exe](https://github.com/kimvudghk11/rauha/releases/download/v0.3.46/rauha-Setup-0.3.46-x64.exe) | 339MB |
+| Mac (Apple 칩, M1 이상) | [rauha-0.3.46-mac-arm64.dmg](https://github.com/kimvudghk11/rauha/releases/download/v0.3.46/rauha-0.3.46-mac-arm64.dmg) | 335MB |
+| Mac (인텔) | [rauha-0.3.46-mac-x64.dmg](https://github.com/kimvudghk11/rauha/releases/download/v0.3.46/rauha-0.3.46-mac-x64.dmg) | 346MB |
 
 내 맥의 칩은 Apple 메뉴 → 이 Mac에 관하여에서 볼 수 있다. 다른 버전은 [Releases 페이지](https://github.com/kimvudghk11/rauha/releases)에 있다.
 
