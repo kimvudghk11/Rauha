@@ -27,6 +27,13 @@ describe('accountBlock', () => {
     expect(accountBlock('authentication_failed: Invalid API key')).toMatchObject({ reason: 'login' });
   });
 
+  it('API 키가 거절된 오류는 구독 계정으로 다시 로그인하라고 안내한다', () => {
+    for (const message of ['authentication_failed: Invalid API key', '401 invalid x-api-key']) {
+      expect(accountBlock(message)?.message, message).toContain('Log in with another account');
+    }
+    expect(accountBlock('Not logged in · Please run /login')?.message).not.toContain('Log in with another account');
+  });
+
   it('로그인이 만료돼 갱신하지 못한 오류도 로그인 필요로 본다 (작업으로 잘못 넘기지 않게)', () => {
     for (const message of [
       'Claude Code returned an error result: Failed to authenticate: OAuth session expired and could not be refreshed',

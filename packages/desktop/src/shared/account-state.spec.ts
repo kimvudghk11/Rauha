@@ -9,6 +9,8 @@ describe('로그인 상태 읽기', () => {
 
   it('이메일이 없으면 로그인 방식으로, 그것도 없으면 "Claude 계정"으로 말한다', () => {
     expect(accountFromStatus('{"loggedIn": true, "authMethod": "api_key"}')).toMatchObject({ kind: 'signed-in', who: 'API key' });
+    expect(accountFromStatus('{"loggedIn": true, "authMethod": "api_key"}')).toMatchObject({ detail: expect.stringContaining('Log in with another account') });
+    expect(accountFromStatus('{"loggedIn": true, "authMethod": "claude.ai", "email": "a@b.com"}')).toMatchObject({ detail: null });
     expect(accountFromStatus('{"loggedIn": true}')).toMatchObject({ kind: 'signed-in', who: 'Claude account' });
   });
 

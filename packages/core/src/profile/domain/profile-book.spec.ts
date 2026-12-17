@@ -52,7 +52,7 @@ describe('ProfileBook.resolve', () => {
 
   it('프로필마다 Claude Code 설정 폴더가 다르다', () => {
     const work = book.resolve(request({ flag: 'work' })).profile;
-    expect(work.agentEnv('/home/pyeong')).toEqual({ CLAUDE_CONFIG_DIR: '/home/pyeong/.rauha/profiles/work/claude' });
+    expect(work.agentEnv('/home/pyeong')).toEqual({ CLAUDE_CONFIG_DIR: '/home/pyeong/.rauha/profiles/work/claude', ANTHROPIC_API_KEY: '' });
     expect(work.canSync()).toBe(false);
     expect(work.badge()).toBe('[work]');
   });

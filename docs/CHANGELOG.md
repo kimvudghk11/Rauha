@@ -1,5 +1,13 @@
 # 변경 이력
 
+## 2026-12-17 PC 의 ANTHROPIC_API_KEY 를 앱이 알아서 무시하기
+
+- 무엇이 문제였나: 친구 PC 에 `ANTHROPIC_API_KEY` 환경변수가 있어 구독 로그인을 해도 Claude Code 가 그 키를 먼저 써서(`authMethod: api_key`) 계속 로그인 실패 안내가 떴다. 처음엔 안내 문구만 고쳤는데, 사용자가 직접 변수를 지우게 하지 말고 앱이 처리하라고 해서 바꿨다(AI 가 처음에 문구만 고친 것은 요청에 못 미쳤다).
+- 무엇을: `Profile.agentEnv` 가 `ANTHROPIC_API_KEY: ''` 를 함께 돌려줘, 앱·CLI 가 Claude Code 를 띄울 때(모두 `process.env` 뒤에 agentEnv 를 펼친다) 그 변수를 자식 프로세스에서만 빈 값으로 덮는다. PC 의 환경변수는 지우거나 바꾸지 않는다(`core/src/profile/domain/profile.ts`). 부수적으로 (1) 계정 카드가 API 키 인증이면 구독으로 바꾸는 법을 알려 주고(`shared/account-state.ts`), (2) `Invalid API key` 오류는 구독 계정으로 다시 로그인하라는 별도 안내를 낸다(`usage-limit.ts`).
+- 영향: 일부러 `ANTHROPIC_API_KEY` 로만 쓰던 사용자는 이 앱에서 그 키가 안 먹는다. 앱 안에서 API 키로 로그인한 경우(설정 폴더에 저장)는 그대로 된다.
+- 시험: `profile-book.spec.ts`(agentEnv)·`account-state.spec.ts`·`usage-limit.spec.ts`.
+- 미검증: 빈 문자열이 실제 Claude Code 에서 "없음"으로 취급되는지(실행 파일로 확인 필요).
+
 ## 2026-12-17 v0.3.48 배포
 
 - 이번 버전: 나란히·위아래 배치에서도 세션·주간 한도가 보이게 함(바로 아래 항목).

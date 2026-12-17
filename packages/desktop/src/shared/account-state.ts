@@ -41,7 +41,8 @@ export function accountFromStatus(stdout: string): AccountState {
   if (data['loggedIn'] !== true) return unknownBecause({ kind: 'unreadable' });
   const method = text(data['authMethod']);
   const who = text(data['email']) ?? (method !== null ? (METHOD_NAMES[method] ?? method) : 'Claude account');
-  const detail = [text(data['orgName']), text(data['subscriptionType'])].filter((v): v is string => v !== null).join(' · ');
+  const apiKeyHint = method === 'api_key' ? 'Signed in with an API key, not a subscription. To use your subscription, press "Log in with another account".' : null;
+  const detail = [text(data['orgName']), text(data['subscriptionType']), apiKeyHint].filter((v): v is string => v !== null).join(' · ');
   return { kind: 'signed-in', who, detail: detail === '' ? null : detail };
 }
 

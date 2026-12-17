@@ -27,9 +27,13 @@ export class Profile {
     return expandHome(this.claudeConfigDirRaw, home);
   }
 
-  /** Agent SDK(Claude Code)를 띄울 때 넘길 환경 변수. 토큰은 rauha가 직접 다루지 않는다. */
+  /**
+   * Agent SDK(Claude Code)를 띄울 때 넘길 환경 변수. 토큰은 rauha가 직접 다루지 않는다.
+   * 사용자 PC 에 ANTHROPIC_API_KEY 가 있으면 Claude Code 가 구독 로그인보다 그 키를 먼저 써서 로그인해도 계속 실패하므로,
+   * 자식 프로세스에서만 빈 값으로 덮어 구독 로그인을 쓰게 한다(PC 의 환경변수 자체는 건드리지 않는다).
+   */
   agentEnv(home: string): Record<string, string> {
-    return { CLAUDE_CONFIG_DIR: this.claudeConfigDir(home) };
+    return { CLAUDE_CONFIG_DIR: this.claudeConfigDir(home), ANTHROPIC_API_KEY: '' };
   }
 
   /** 실행 기록 폴더. work 프로필 기록이 PC 밖으로 나가지 않도록 프로필 폴더 아래에 둔다. */
