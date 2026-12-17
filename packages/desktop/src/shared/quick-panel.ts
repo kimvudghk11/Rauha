@@ -19,7 +19,12 @@ export const QUICK_IPC = {
   fit: 'quick:fit',
   /** 창 → main: 대화창 크기를 직접 조절(0 이면 자동 크기로) */
   resize: 'quick:resize',
+  /** 창 → main: 대화창 고정 켜기·끄기(켜면 포커스를 잃어도 닫히지 않는다) */
+  pin: 'quick:pin',
 } as const;
+
+/** 고정은 대화창에만 적용한다. 홈·할 일·메모는 포커스를 잃으면 늘 닫힌다 */
+export const keepsQuickOpen = (pinned: boolean, mode: QuickMode | undefined): boolean => pinned && mode === 'chat';
 
 export const isQuickChannel = (channel: string): boolean => channel.startsWith('quick:');
 
@@ -54,6 +59,8 @@ export interface QuickView {
   readonly side?: QuickSide;
   /** 내가 크기를 정해 뒀는지(정했으면 내용 높이로 줄이지 않는다) */
   readonly sized?: boolean;
+  /** 대화창을 고정해 뒀는지(고정하면 포커스를 잃거나 Esc 를 눌러도 닫히지 않고 ✕ 로만 닫힌다) */
+  readonly pinned?: boolean;
 }
 
 /** 대화창 동그라미·이름: role 캐릭터의 이름을 쓰고, image 가 있으면 동그라미만 그 그림 */
@@ -100,6 +107,7 @@ export interface QuickBridge {
   menu(): void;
   fit(height: number): void;
   resize(width: number, height: number): void;
+  pin(on: boolean): void;
   onView(listener: (view: QuickView) => void): void;
 }
 

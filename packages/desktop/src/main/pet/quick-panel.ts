@@ -1,16 +1,18 @@
 import { BrowserWindow, type IpcMainEvent, screen } from 'electron';
-import { clampQuickSize, placeQuick, QUICK_IPC, type QuickSide, type QuickView } from '../../shared/quick-panel.js';
+import { clampQuickSize, keepsQuickOpen, placeQuick, QUICK_IPC, type QuickSide, type QuickView } from '../../shared/quick-panel.js';
 
 const WIDTH = 392;
 const MIN_HEIGHT = 120;
 /** 처음 자리를 정할 때 쓰는 키: 대화창은 크게, 나머지는 작게 */
 const EXPECT = { chat: 760, other: 240 } as const;
 
-/** 바탕화면 델피 옆에 뜨는 작은 창. 포커스를 잃거나 Esc 면 숨는다. */
+/** 바탕화면 델피 옆에 뜨는 작은 창. 포커스를 잃거나 Esc 면 숨는다(대화창을 고정해 둔 동안은 ✕ 로만 닫힌다). */
 export class QuickPanel {
   private window: BrowserWindow | null = null;
   private last: QuickView | null = null;
   private side: QuickSide = 'above';
+  /** 대화창 고정(앱을 끄면 풀린다) */
+  private pinned = false;
 
   /** 내가 끌어 정한 대화창 크기(없으면 내용에 맞춘다) */
   private chosen: { width: number; height: number } | null;
@@ -39,7 +41,7 @@ export class QuickPanel {
   }
 
   update(view: QuickView): void {
-    this.last = { ...view, side: this.side, sized: this.chosen !== null };
+    this.last = { ...view, side: this.side, sized: this.chosen !== null, pinned: this.pinned };
     const w = this.window;
     if (w !== null && !w.isDestroyed() && !w.webContents.isLoading()) w.webContents.send(QUICK_IPC.view, this.last);
   }
@@ -77,6 +79,11 @@ export class QuickPanel {
     w.setBounds({ x, y, ...size });
   }
 
+  pin(on: unknown): void {
+    this.pinned = on === true;
+    if (this.last !== null) this.update(this.last);
+  }
+
   hide(): void {
     if (this.visible) this.window!.hide();
   }
@@ -111,7 +118,9 @@ export class QuickPanel {
     w.setAlwaysOnTop(true, 'floating');
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     w.webContents.on('will-navigate', (event) => event.preventDefault());
-    w.on('blur', () => this.hide());
+    w.on('blur', () => {
+      if (!keepsQuickOpen(this.pinned, this.last?.mode)) this.hide();
+    });
     w.webContents.on('did-finish-load', () => {
       if (this.last !== null) w.webContents.send(QUICK_IPC.view, this.last);
     });

@@ -78,6 +78,13 @@ function avatar(v: QuickView, cls: string): HTMLElement {
   return box;
 }
 
+function pinButton(on: boolean): HTMLButtonElement {
+  const b = btn('📌', on ? 'qc-icon qc-pin on' : 'qc-icon qc-pin', () => quick.pin(!on));
+  b.title = on ? '고정 풀기 (다른 곳을 눌러도 닫힘)' : '창 고정 (다른 곳을 눌러도 안 닫힘)';
+  b.setAttribute('aria-pressed', String(on));
+  return b;
+}
+
 function paintChat(v: QuickView): void {
   const c = v.chat;
   const head = el('div', 'qc-hd');
@@ -95,7 +102,7 @@ function paintChat(v: QuickView): void {
     b.title = title;
     return b;
   };
-  head.append(avatar(v, 'qc-avatar'), who, el('span', 'qc-gap'), pick, icon('⤢', 'rauha 큰 창', () => quick.openMain(c.replyTo)), icon('⋯', '메뉴', () => quick.menu()), icon('✕', '닫기 (Esc)', () => quick.hide()));
+  head.append(avatar(v, 'qc-avatar'), who, el('span', 'qc-gap'), pick, icon('⤢', 'rauha 큰 창', () => quick.openMain(c.replyTo)), pinButton(v.pinned === true), icon('⋯', '메뉴', () => quick.menu()), icon('✕', '닫기 (Esc)', () => quick.hide()));
   const parts: HTMLElement[] = [head];
   if (popOpen) {
     const pop = el('div', 'qc-pop');
@@ -249,7 +256,7 @@ input.addEventListener('keydown', (e) => {
     if (view?.mode === 'chat' && draft !== 'chat') {
       draft = 'chat';
       paint();
-    } else quick.hide();
+    } else if (!(view?.mode === 'chat' && view.pinned === true)) quick.hide();
     return;
   }
   if (!isEnterKey(e) || e.shiftKey) return;
@@ -257,5 +264,5 @@ input.addEventListener('keydown', (e) => {
   send();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && e.target !== input) quick.hide();
+  if (e.key === 'Escape' && e.target !== input && !(view?.mode === 'chat' && view.pinned === true)) quick.hide();
 });

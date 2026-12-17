@@ -2299,6 +2299,7 @@ function registerQuickIpc(): void {
   });
   ipcMain.on(QUICK_IPC.fit, (_e, h: unknown) => quickPanel?.fit(Number(h)));
   ipcMain.on(QUICK_IPC.resize, (_e, w: unknown, h: unknown) => quickPanel?.resize(w, h));
+  ipcMain.on(QUICK_IPC.pin, (_e, on: unknown) => quickPanel?.pin(on));
 }
 
 /** 델피 우클릭 "탭 바로가기": 탭 열기 + Docker 컨테이너 시작·정지·재시작(1.5초 안에 못 읽으면 탭 열기만) */

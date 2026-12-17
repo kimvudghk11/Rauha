@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampQuickSize, isQuickChannel, placeQuick, quickAvatar, quickChat, quickJob } from './quick-panel.js';
+import { clampQuickSize, isQuickChannel, keepsQuickOpen, placeQuick, quickAvatar, quickChat, quickJob } from './quick-panel.js';
 
 const job = (id: string, status: 'queued' | 'running' | 'waiting' | 'done' | 'stopped', extra: Partial<{ lastLine: string; result: string; stopReason: string; request: string }> = {}) => ({
   id,
@@ -139,5 +139,20 @@ describe('대화창 크기 조절(clampQuickSize)', () => {
   });
   it('화면이 최소보다 작아도 최소 크기는 지킨다', () => {
     expect(clampQuickSize(900, 900, { width: 200, height: 200 })).toEqual({ width: 320, height: 300 });
+  });
+});
+
+describe('대화창 고정(pin)', () => {
+  it('고정한 대화창은 포커스를 잃어도 닫지 않는다', () => {
+    expect(keepsQuickOpen(true, 'chat')).toBe(true);
+  });
+  it('고정하지 않았으면 닫는다', () => {
+    expect(keepsQuickOpen(false, 'chat')).toBe(false);
+  });
+  it('고정은 대화창에만 적용한다(홈·할 일·메모는 늘 닫힌다)', () => {
+    expect(keepsQuickOpen(true, 'home')).toBe(false);
+    expect(keepsQuickOpen(true, 'todo')).toBe(false);
+    expect(keepsQuickOpen(true, 'memo')).toBe(false);
+    expect(keepsQuickOpen(true, undefined)).toBe(false);
   });
 });
