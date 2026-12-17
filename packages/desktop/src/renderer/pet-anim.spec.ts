@@ -24,6 +24,10 @@ describe('PET_CLIPS', () => {
     }
   });
 
+  it('걷는 동안 몸은 기울지 않고 위아래로만 움직인다', () => {
+    expect(PET_CLIPS.walk.every((f) => f.lean === 0)).toBe(true);
+  });
+
   it('폴짝은 바닥에서 시작해 정점에서 3칸 뜨고 다시 바닥으로 내려온다', () => {
     const ys = PET_CLIPS.hop.map((f) => f.dy);
     expect(ys[0]).toBe(0);
@@ -70,6 +74,17 @@ describe('shapeRows', () => {
     expect(left[4]).toBe(ROWS[4]);
     const right = shapeRows(ROWS, { stretch: 0, lean: 1 });
     expect(right[0]).toBe('...AA.');
+  });
+
+  it('늘이고 누르는 줄은 눈·입이 있는 줄이 아니라 색이 가장 적은 밋밋한 줄이다', () => {
+    const rows = ['..AA..', 'ABBBBA', 'ABCDCA', 'ABEEBA', '.A..A.'];
+    expect(shapeRows(rows, { stretch: 1, lean: 0 })).toEqual(['..AA..', 'ABBBBA', 'ABBBBA', 'ABCDCA', 'ABEEBA', '.A..A.']);
+    expect(shapeRows(rows, { stretch: -1, lean: 0 })).toEqual(['..AA..', 'ABCDCA', 'ABEEBA', '.A..A.']);
+  });
+
+  it('기울일 때 몸 가장자리 픽셀은 잘리지 않는다', () => {
+    const out = shapeRows(['AAAA', 'AAAA', 'AAAA'], { stretch: 0, lean: -2 });
+    expect(out).toEqual(['AAAA', 'AAAA', 'AAAA']);
   });
 
   it('줄이 너무 적으면 더 누르지 않는다', () => {

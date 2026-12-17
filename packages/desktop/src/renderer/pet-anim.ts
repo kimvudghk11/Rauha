@@ -30,11 +30,11 @@ function clip(dy: readonly number[], stretch: readonly number[], lean: readonly 
 }
 
 export const PET_CLIPS: Readonly<Record<PetClipId, PetClip>> = {
-  // 걷기 8장: 발 닿음(눌림) → 떠오름 → 뻗음 → 내려옴을 두 번
+  // 걷기 8장: 발 닿음(눌림) → 떠오름 → 뻗음 → 내려옴을 두 번(몸은 기울이지 않는다)
   walk: clip(
     [0, -1, -1, 0, 0, -1, -1, 0],
     [-1, 0, 1, 0, -1, 0, 1, 0],
-    [-1, -1, -1, -1, -1, -1, -1, -1],
+    [0, 0, 0, 0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0, 0, 0, 0],
     [I, I, I, I, I, I, I, I],
   ),
@@ -83,19 +83,34 @@ export const pickGesture = (rand: () => number): PetClipId => GESTURES[Math.min(
 /** 걸음 수에 맞는 프레임(끝나면 처음으로 돈다) */
 export const frameAt = (c: PetClip, step: number): PetFrame => c[((step % c.length) + c.length) % c.length]!;
 
+/** 늘이고 누를 줄: 머리·발 줄을 뺀 안쪽에서 색이 가장 적은 줄(눈·입·볼이 없는 밋밋한 줄). 같으면 아래쪽 */
+function plainRow(rows: readonly string[]): number {
+  let best = Math.min(1, rows.length - 1);
+  let fewest = Infinity;
+  for (let i = 1; i < rows.length - 1; i += 1) {
+    const colors = new Set(rows[i]!.replaceAll('.', '')).size;
+    if (colors <= fewest) {
+      best = i;
+      fewest = colors;
+    }
+  }
+  return best;
+}
+
 /** 그림 격자에 늘이기·눌리기와 기울이기를 적용한다. 늘이면 줄이 늘고, 누르면 줄이 줄어든다(너비는 그대로) */
 export function shapeRows(rows: readonly string[], f: Pick<PetFrame, 'stretch' | 'lean'>): string[] {
   const out = [...rows];
-  // 몸통 가운데 줄을 복제(늘임)하거나 지운다(누름). 머리·발 모양은 그대로 둔다
-  const at = Math.floor(rows.length * 0.6);
+  // 얼굴 줄이 아닌 밋밋한 줄을 복제(늘임)하거나 지운다(누름). 머리·발 모양은 그대로 둔다
+  const at = plainRow(rows);
   if (f.stretch > 0) for (let i = 0; i < f.stretch; i += 1) out.splice(at, 0, rows[at]!);
   else for (let i = 0; i < -f.stretch && out.length > 2; i += 1) out.splice(at, 1);
   if (f.lean === 0) return out;
-  const w = out[0]!.length;
   const last = Math.max(1, out.length - 1);
   return out.map((row, r) => {
-    const n = Math.round(Math.abs(f.lean) * ((last - r) / last));
+    // 밀려 나가는 칸이 빈 칸일 때만 민다: 몸 가장자리 픽셀이 잘리지 않는다
+    const room = (f.lean > 0 ? /\.*$/ : /^\.*/).exec(row)![0].length;
+    const n = Math.min(room, Math.round(Math.abs(f.lean) * ((last - r) / last)));
     if (n === 0) return row;
-    return f.lean > 0 ? '.'.repeat(n) + row.slice(0, w - n) : row.slice(n) + '.'.repeat(n);
+    return f.lean > 0 ? '.'.repeat(n) + row.slice(0, row.length - n) : row.slice(n) + '.'.repeat(n);
   });
 }

@@ -72,10 +72,13 @@ let nextGesture = gestureDelay(Math.random);
 /** 지금 그릴 움직임 프레임(없으면 null: 기존 그림 그대로). 걷기는 8장, 몸짓은 8장·16장이다 */
 function currentFrame(): PetFrame | null {
   if (view.mode === 'roam' && !view.thinking) {
+    if (gesture !== null) nextGesture = tick + gestureDelay(Math.random);
     gesture = null;
     return frameAt(PET_CLIPS.walk, tick);
   }
   if (view.mode !== 'pause' || view.thinking || view.bubble !== null) {
+    // 몸짓이 끊기면 다음 몸짓까지 다시 기다린다(쉬는 상태로 돌아오자마자 또 움직이지 않게)
+    if (gesture !== null) nextGesture = tick + gestureDelay(Math.random);
     gesture = null;
     return null;
   }
