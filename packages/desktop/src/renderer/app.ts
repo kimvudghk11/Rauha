@@ -406,19 +406,19 @@ function toast(a: ApprovalView): void {
   setTimeout(() => t.remove(), 12000);
 }
 
-/** 세션 목록의 Previous chats 위에 보이는 세션·주간 한도 미니 막대(%만, 돈은 없다) */
+/** 세션 목록의 Previous chats 위와 채팅 머리줄(나란히·위아래 배치는 세션 목록이 안 보인다)에 보이는 세션·주간 한도 미니 막대(%만, 돈은 없다) */
 function paintLimits(usage: UsageView | null): void {
-  const box = chat.usageBox;
-  box.replaceChildren();
-  if (usage === null) return;
-  box.append(limitBar('Session', usage.session), limitBar('Weekly', usage.weekly));
+  for (const box of [chat.usageBox, chat.headUsage]) {
+    box.replaceChildren();
+    if (usage === null) continue;
+    box.append(limitBar('Session', usage.session), limitBar('Weekly', usage.weekly));
+  }
 }
-const statusUsage = chat.usageBox;
 /** 툴팁은 보기 직전에 "n초 전"을 새로 계산한다 */
-statusUsage.addEventListener('mouseenter', () => (statusUsage.title = usageTooltip(usageFeed.current())));
+for (const box of [chat.usageBox, chat.headUsage]) box.addEventListener('mouseenter', () => (box.title = usageTooltip(usageFeed.current())));
 usageFeed.subscribe((view) => {
   paintLimits(view);
-  statusUsage.title = usageTooltip(view);
+  for (const box of [chat.usageBox, chat.headUsage]) box.title = usageTooltip(view);
 });
 window.addEventListener('focus', () => void usageFeed.refresh('focus'));
 

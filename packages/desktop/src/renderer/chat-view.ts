@@ -120,7 +120,8 @@ export function buildChat(actions: ChatActions) {
   const leadHint = el('span', 'hint');
   const leadHintText = (): string => `Hand work to ${leadName()}. You can send the next task right away.`;
   leadHint.textContent = leadHintText();
-  head.append(headFace, el('b', 'head-name', 'Main'), leadHint, layoutToggle);
+  const headUsage = el('div', 'head-usage');
+  head.append(headFace, el('b', 'head-name', 'Main'), leadHint, headUsage, layoutToggle);
   // 누구에게 물을지: 채팅 맨 위 AI 줄(Claude 팀 기본 · Kiro · ChatGPT, 로그인 단추 포함). 바깥 AI 는 읽기 전용 한 번 묻기
   let target: ChatTarget = 'team';
   const aiBar = actions.ai === undefined ? null : buildAiBar(actions.ai, (t) => {
@@ -1433,6 +1434,7 @@ export function buildChat(actions: ChatActions) {
   return {
     root,
     usageBox,
+    headUsage,
     layoutButtons,
     /** 다른 탭에서 돌아와 다시 붙었을 때: 떼어지며 0 으로 돌아간 스크롤을 기억한 자리(맨 아래였으면 새 맨 아래)로 되돌린다 */
     /** Ctrl/Cmd+N: Main 에서 새 작업(+ 버튼과 같다) */

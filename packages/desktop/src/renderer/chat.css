@@ -204,6 +204,12 @@
 .ag-usage .limit .lbl { width: 52px; }
 .ag-usage .limit .bar { flex: 1 1 40px; }
 .ag-usage .limit .dim { display: none; }
+.head-usage { display: flex; gap: var(--s4); flex: none; margin-left: var(--s3); }
+.head-usage:empty, .app[data-mode=agents] .head-usage, .app[data-tier=xs] .head-usage { display: none; }
+.head-usage .limit { gap: var(--s2); }
+.head-usage .limit .lbl { width: auto; }
+.head-usage .limit .bar { flex-basis: 56px; }
+.head-usage .limit .dim { display: none; }
 .dialog.wizard { max-width: 520px; }
 .dialog.wizard p { white-space: pre-wrap; }
 .dialog.wizard .path { font-family: var(--mono); font-size: var(--fs-sm); word-break: break-all; }
