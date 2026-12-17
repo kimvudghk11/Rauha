@@ -6,6 +6,7 @@ import type { ApiApi, CollectionResult, ProjectList, ProjectRow, SendResult } fr
 import { splitQuery } from '../shared/api-curl.js';
 import { API_METHODS, ApiRequest, variablesIn, type ApiMethod, type ApiRequestProps } from '../shared/api-request.js';
 import type { HistoryEntry } from '../shared/api-response.js';
+import { SNIPPET_LANGS, toSnippet, type SnippetLang } from '../shared/api-snippet.js';
 import { el, isEnterKey } from './dom.js';
 import { openCookieDialog } from './api-cookie-dialog.js';
 import { buildRequestEditor } from './api-editor.js';
@@ -147,6 +148,23 @@ export function buildApi(deps: ApiViewDeps) {
   nameBar.append(nameInput, saveBtn, testBtn);
   const urlBar = el('div', 'bar api-url-bar');
   urlBar.append(methodSel, urlInput, sendBtn);
+  // 코드로 복사: 지금 편집 중인 요청을 cURL·fetch·axios·Python 글로 클립보드에(Postman 의 Code 단추)
+  let codeLang: SnippetLang = 'curl';
+  const codeSel = select(SNIPPET_LANGS, codeLang, (v) => (codeLang = v));
+  codeSel.setAttribute('aria-label', 'Code format');
+  const codeMask = el('input');
+  codeMask.type = 'checkbox';
+  codeMask.checked = true;
+  const codeMaskLabel = el('label', 'api-mask');
+  codeMaskLabel.append(codeMask, el('span', undefined, 'Hide secrets when copying'));
+  const codeBtn = button('Copy code', 'btn sm', async () => {
+    draft = editor.read({ ...draft, url: urlInput.value });
+    const label = SNIPPET_LANGS.find(([id]) => id === codeLang)?.[1] ?? codeLang;
+    const text = toSnippet(ApiRequest.create(draft), codeLang, { hideSecrets: codeMask.checked });
+    say((await deps.copy(text)) ? `Copied as ${label}. ${codeMask.checked ? 'Secrets are written as <TOKEN>-style placeholders.' : 'It contains your secrets.'}` : 'Could not copy to the clipboard.');
+  });
+  const codeBar = el('div', 'bar api-code-bar');
+  codeBar.append(el('span', 'lbl', 'Code'), codeSel, codeBtn, codeMaskLabel);
   /** URL 의 {{변수}}가 지금 환경에 있는지 색으로(있으면 파랑, 없으면 빨강) */
   const varsLine = el('div', 'api-vars-line');
   function paintVars(): void {
@@ -173,7 +191,7 @@ export function buildApi(deps: ApiViewDeps) {
   const response = buildResponseView({ copy: deps.copy, say, saveBody: (id) => deps.api.saveBody(id) });
   response.empty();
   const requestPane = el('div', 'pane api-req');
-  requestPane.append(nameBar, urlBar, varsLine, editor.root);
+  requestPane.append(nameBar, urlBar, varsLine, codeBar, editor.root);
   const responsePane = el('div', 'pane api-res');
   const testPanel = buildTestPanel({
     api: deps.api.tests,

@@ -11,6 +11,18 @@
 - 시험: `db-scripts.spec.ts` 35개(실패 확인 후 구현, 통과). `yarn typecheck` 통과, `db-*` spec 15개 파일 224개 통과, `packages/desktop` 전체 vitest 346개 파일 4058개 통과(15개 skip 은 원래 skip), `yarn workspace @rauha/desktop build` 성공.
 - 미검증: 화면은 직접 띄워 보지 못했다 — 탭 줄 모양·좁은 폭에서 가로로 미는 동작, 더블클릭/F2 이름 바꾸기, 탭 전환 시 되돌리기·커서 유지, 연결을 바꿀 때 탭 복원, 실제 예전 값 이어받기, localStorage 용량이 찼을 때(저장이 조용히 실패한다).
 
+## 2026-12-17 API 탭 "코드로 복사"(cURL · fetch · axios · Python)
+
+- 무엇을: 편집 중인 요청을 cURL, JavaScript(fetch), JavaScript(axios), Python(requests) 코드 글로 복사한다(Postman 의 Code 단추). 요청 줄 아래 새 줄에 형식 고르기, `Copy code` 단추, `Hide secrets when copying` 체크(기본 켜짐).
+  - 순수 함수 `toSnippet(request, lang, { hideSecrets })` 를 `shared/api-snippet.ts` 에 새로 만들었다(DOM·Electron 없음). 화면(`renderer/api-view.ts`)은 형식 고르기와 복사만 맡는다. 서버(main)·IPC·공유 타입은 바꾸지 않았다.
+  - 지원하는 것: 메서드 7개, 켜진 쿼리·헤더, 경로 변수 채우기, 본문 JSON·raw·form·multipart(파일은 경로로 읽음), Bearer·Basic·API 키(헤더·쿼리) 인증. GET·HEAD 는 본문을 싣지 않는다(앱의 보내기와 같음). `{{변수}}` 는 그대로 둔다.
+  - 가리기(기본): Bearer 토큰 `<TOKEN>`, Basic 비밀번호 `<PASSWORD>`, API 키 `<API_KEY>`, 직접 적은 Authorization 헤더는 방식(Bearer·Basic)만 남기고 `<TOKEN>`·`<CREDENTIALS>`, Cookie·X-Api-Key 등 민감한 헤더와 `token`·`password`·`api_key` 같은 이름의 쿼리·form 값은 이름에서 만든 `<COOKIE>`·`<PASSWORD>` 식. 값이 `{{변수}}` 하나면 가리지 않는다.
+  - 이유: 왼쪽 목록의 "Copy as cURL" 은 비밀을 `{{변수}}` 로만 바꿔서, 붙여 넣어 바로 돌려 볼 코드가 아니고 다른 언어도 없었다. `docs/release-checklist.md` 의 "Postman 대비 남은 것" 중 코드 스니펫.
+  - 한글: Python `requests` 는 글자 본문을 Latin-1 로 보내 한글이 있으면 오류가 나므로, 한글이 든 본문만 `.encode('utf-8')` 를 붙인다.
+- 시험: 실패하는 `shared/api-snippet.spec.ts`(39개)를 먼저 쓰고 통과시켰다(형식별 전체 모양, 메서드별, 본문 있음·없음, 따옴표·줄바꿈·한글, 폼·multipart, 인증 가리기). `yarn typecheck`, `shared/api*`·`main/api` spec 35개 파일 424개 통과, `yarn workspace @rauha/desktop build` 성공. 만든 코드를 임시 폴더에 써서 `bash -n`·`node --check`·Python `ast.parse` 로 문법도 확인했다.
+- 알려진 한계(이번 범위 밖): JSON·raw 본문 안의 비밀은 가리지 않는다. 주소의 `user:pw@` 는 가리지 않는다. `localhost:3000/x` 처럼 `http://` 를 뺀 주소는 보내기와 달리 그대로 적힌다. fetch 의 Basic 은 `btoa` 라 사용자 이름·비밀번호에 한글이 있으면 실행 때 실패한다(axios·Python·cURL 은 괜찮음). 폴더 단위 인증·응답 검색·WebSocket 은 하지 않았다.
+- 미검증: 화면에서 새 줄(형식 고르기·단추·체크)의 모양과 좁은 폭에서의 줄바꿈, 실제 클립보드 복사, 만든 코드를 실제 서버로 보내 본 것(문법만 확인). `yarn test` 전체는 돌리지 않았다(api 관련만).
+
 ## 2026-12-17 델피 바닥 걷기, 빠른 창에 한도 표시, 대화창 그림자 제거, 메뉴 글 바꾸기 (v0.3.43)
 
 - 걷기: `DeskPet.roamTo` 가 목적지 y 를 화면 전체에서 골라 바닥이 아닌 곳을 대각선으로 걸었다 → 늘 바닥(작업표시줄 바로 위) 줄로 정한다. 끌어서 위에 둔 뒤 놓으면 바닥으로 내려와 걷는다. `desk-pet.spec.ts` 에 "걸어갈 곳은 늘 바닥 줄" 추가.
