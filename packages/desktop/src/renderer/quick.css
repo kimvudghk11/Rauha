@@ -94,3 +94,8 @@ html, body { height: 100%; }
 .qc-grip:hover { opacity: 1; }
 .qc-grip.bottom { bottom: -9px; cursor: nwse-resize; border-right: 3px solid var(--dim); border-bottom: 3px solid var(--dim); border-bottom-right-radius: 10px; }
 .qc-grip.top { top: -9px; cursor: nesw-resize; border-right: 3px solid var(--dim); border-top: 3px solid var(--dim); border-top-right-radius: 10px; }
+
+.qi { width: 1em; height: 1em; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.15em; }
+.qc-icon .qi, .qc-send .qi { width: 16px; height: 16px; vertical-align: middle; }
+.qc-chip .qi, .qc-session .qi, .qc-target .qi { margin: 0 4px 0 0; }
+.qc-session .qi { margin: 0 0 0 4px; }
