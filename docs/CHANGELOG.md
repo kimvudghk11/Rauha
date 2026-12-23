@@ -1,5 +1,17 @@
 # 변경 이력
 
+## 2026-12-23 v0.3.51 배포
+
+- 이번 버전: 델피 작은 대화창에서 rauha 명령(`/clear`·`/status` 등)이 되게 한 수정(바로 아래 항목). 버전만 올림(`packages/desktop/package.json` 0.3.50 → 0.3.51). README 내려받기 링크·파일 이름을 v0.3.51 로 고쳤다(용량은 v0.3.50 기준, 빌드 뒤 확인 필요).
+
+## 2026-12-23 델피 작은 대화창에서 rauha 명령(/clear·/status 등)이 되게
+
+- 무엇이 문제였나: v0.3.50 은 작은 대화창에서 Claude Code 명령 파일만 풀고, `/clear`·`/status`·`/review` 같은 rauha 명령은 "이 창에서 못 써요"라고만 했다. 큰 창과 규칙이 달랐다.
+- 무엇을: `quickInput` 이 큰 창과 같은 `CommandBook.resolve` 로 읽는다. 기본·내 명령은 템플릿으로 펼쳐 보내고, `/status`·`/queue`·`/usage`·`/help`(`/`)는 안내로 보여 주고, `/retry` 는 마지막 요청을 다시 보내며, `/clear`(말풍선 기록 비우기)·`/exit`(작은 창 닫기)·탭 명령(`/repo`·`/routine`·`/team`)은 main 이 처리한다. 그 밖의 앱 명령(`/copy`·`/guide`·`/설치`·`/업데이트`·`/진단`)은 큰 창에서 쓰라고 안내한다. rauha 명령이 아니면 예전처럼 Claude Code 명령 파일을 찾는다. `main.ts` 의 `QUICK_IPC.say`·`followUp` 이 `readQuickInput`·`runQuickAction` 을 쓴다.
+- 시험: `quick-command.spec.ts` 11개 통과. `main.ts`·`pet/` 타입 오류 없음. 전체 `yarn vitest run` 은 이 PC 에 `zod`·`mysql2`·`pg` 패키지가 없어 61개 파일이 불러오기에서 실패했다(내 변경과 무관, 설치하지 않았다).
+- 미검증: 작은 창에서 실제로 `/명령`을 쳐 보지 못했다. `/clear` 는 저장된 기록만 비워서, 이미 열려 있는 큰 창의 말풍선은 다시 열기 전까지 남을 수 있다.
+- AI 정정: v0.3.50 의 설명 "앱 명령은 rauha 창에서만 돼서 안내만 한다"는 만들기 쉬운 쪽으로 좁힌 것이었다. 사용자가 작은 창에서 `/clear` 가 안 된다고 다시 짚어서 고쳤다.
+
 ## 2026-12-23 v0.3.50 배포
 
 - 이번 버전: 바탕화면 델피 옆 작은 대화창의 `/명령` 처리와 아이콘 통일(바로 아래 두 항목). 버전만 올림(`packages/desktop/package.json` 0.3.49 → 0.3.50). README 내려받기 링크·파일 이름을 v0.3.50 으로 고쳤다(용량은 v0.3.49 기준, 빌드 뒤 확인 필요).
