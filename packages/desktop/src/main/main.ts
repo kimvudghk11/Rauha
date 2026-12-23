@@ -131,7 +131,8 @@ import { summarizeRequest } from '../shared/approval-summary.js';
 import { TodoStore } from './data/todo-store.js';
 import { MemoService } from './data/memo-service.js';
 import { QuickPanel } from './pet/quick-panel.js';
-import { quickInput } from './pet/quick-command.js';
+import { quickInput, type QuickInput } from './pet/quick-command.js';
+import { CommandBookDto } from '../shared/command-dto.js';
 import { isQuickChannel, QUICK_IPC, quickAvatar, quickChat, quickJob, type QuickMode, type QuickView } from '../shared/quick-panel.js';
 import { ACTION_LABEL, PET_TABS, petDockerMenu, type ContainerAction, type PetDocker } from '../shared/pet-tools.js';
 import type { DockerService } from './docker/docker-service.js';
@@ -2262,6 +2263,34 @@ function expandFromDisk(name: string, args: string): string | null {
   return null;
 }
 
+/** 작은 창에서 친 글을 큰 창과 같은 명령 규칙으로 읽는다 */
+async function readQuickInput(text: string): Promise<QuickInput> {
+  const book = CommandBookDto.from(await commandStore.load()).toEntity();
+  const jobs = runnerRef === null ? [] : runnerRef.board.jobs;
+  return quickInput(text, book, { jobs, limit: settings.concurrency, usage: { session: usage.current().plan?.session ?? null, weekly: usage.current().plan?.weekly ?? null }, lookup: expandFromDisk });
+}
+
+/** 글이 아닌 결과(탭 열기·기록 비우기·닫기)를 처리한다. 글이면 false */
+function runQuickAction(input: QuickInput): boolean {
+  switch (input.kind) {
+    case 'notice':
+      quickSay(input.text);
+      return true;
+    case 'tab':
+      quickPanel?.hide();
+      showFromTray({ tab: input.tab });
+      return true;
+    case 'clear':
+      void chatHistory.clear(runnerRef?.board.jobs.map((j) => j.id) ?? []).then(() => quickSay('말풍선 기록을 비웠어요.'));
+      return true;
+    case 'close':
+      quickPanel?.hide();
+      return true;
+    case 'send':
+      return false;
+  }
+}
+
 function quickSay(text: string): void {
   quickNotice = text;
   quickPanel?.update(quickNow());
@@ -2272,9 +2301,11 @@ function registerQuickIpc(): void {
     if (typeof id === 'string' && (kind === 'once' || kind === 'deny')) approvals.answer(id, answerFor({ kind }));
   });
   ipcMain.on(QUICK_IPC.followUp, (_e, jobId: unknown, text: unknown) => {
-    const input = typeof text === 'string' ? quickInput(text, expandFromDisk) : null;
-    if (input?.kind === 'notice') return quickSay(input.text);
-    quickSay(followUpFn?.(jobId, input?.text ?? text, true) == null ? '보내지 못했어요. rauha 에서 이어 주세요.' : '보냈어요.');
+    void (async () => {
+      const input = typeof text === 'string' ? await readQuickInput(text) : null;
+      if (input !== null && runQuickAction(input)) return;
+      quickSay(followUpFn?.(jobId, input?.kind === 'send' ? input.text : text, true) == null ? '보내지 못했어요. rauha 에서 이어 주세요.' : '보냈어요.');
+    })();
   });
   ipcMain.on(QUICK_IPC.add, (_e, kind: unknown, text: unknown) => {
     if (typeof text !== 'string') return;
@@ -2290,11 +2321,13 @@ function registerQuickIpc(): void {
   ipcMain.on(QUICK_IPC.hide, () => quickPanel?.hide());
   ipcMain.on(QUICK_IPC.say, (_e, text: unknown) => {
     if (typeof text !== 'string' || text.trim() === '') return;
-    const input = quickInput(text, expandFromDisk);
-    if (input.kind === 'notice') return quickSay(input.text);
-    const to = quickNow().chat.replyTo;
-    const sent = to === null ? submitJob(input.text) : followUpFn?.(to, input.text, true);
-    if (sent == null) quickSay('보내지 못했어요. rauha 에서 폴더를 먼저 골라 주세요.');
+    void (async () => {
+      const input = await readQuickInput(text);
+      if (runQuickAction(input) || input.kind !== 'send') return;
+      const to = quickNow().chat.replyTo;
+      const sent = to === null ? submitJob(input.text) : followUpFn?.(to, input.text, true);
+      if (sent == null) quickSay('보내지 못했어요. rauha 에서 폴더를 먼저 골라 주세요.');
+    })();
   });
   ipcMain.on(QUICK_IPC.session, (_e, id: unknown) => {
     quickSession = typeof id === 'string' ? id : null;
