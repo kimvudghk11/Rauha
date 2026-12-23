@@ -3,6 +3,7 @@ import { answerMarkdown } from '../shared/answer-markdown.js';
 import { parseMarkdown } from '../shared/markdown.js';
 import { limitTone } from '../shared/settings.js';
 import { el, isEnterKey } from './dom.js';
+import { glyph, type Glyph } from './quick-icons.js';
 import { characterSetById } from './character-sets/index.js';
 import { CHARACTER_ROLES, setSprite, type CharacterRole } from './characters.js';
 import { renderMarkdown } from './markdown-view.js';
@@ -85,7 +86,8 @@ function avatar(v: QuickView, cls: string): HTMLElement {
 const holdsOpen = (): boolean => view?.mode === 'chat' && (view.pinned === true || view.collapsed === true);
 
 function pinButton(on: boolean): HTMLButtonElement {
-  const b = btn('📌', on ? 'qc-icon qc-pin on' : 'qc-icon qc-pin', () => quick.pin(!on));
+  const b = btn('', on ? 'qc-icon qc-pin on' : 'qc-icon qc-pin', () => quick.pin(!on));
+  b.append(glyph('pin'));
   b.title = on ? '고정 풀기 (다른 곳을 눌러도 닫힘)' : '창 고정 (다른 곳을 눌러도 안 닫힘)';
   b.setAttribute('aria-pressed', String(on));
   return b;
@@ -98,24 +100,26 @@ function paintChat(v: QuickView): void {
   const state = el('span', c.live > 0 ? 'qc-state on' : 'qc-state', c.live > 0 ? `일하는 중 ${c.live}` : '쉬는 중');
   const name = spriteOf(v).name;
   who.append(el('b', undefined, name), state);
-  const pick = btn(`${c.title} ▾`, 'qc-session', () => {
+  const pick = btn(c.title, 'qc-session', () => {
     popOpen = !popOpen;
     paint();
   });
+  pick.append(glyph('chevronDown'));
   pick.title = '세션 고르기';
-  const icon = (label: string, title: string, go: () => void): HTMLButtonElement => {
-    const b = btn(label, 'qc-icon', go);
+  const icon = (name: Glyph, title: string, go: () => void): HTMLButtonElement => {
+    const b = btn('', 'qc-icon', go);
+    b.append(glyph(name));
     b.title = title;
     return b;
   };
   const compact = v.collapsed === true;
-  const fold = icon(compact ? '▢' : '▁', compact ? '펼치기' : '작은 창으로 접기', () => {
+  const fold = icon(compact ? 'restore' : 'minimize', compact ? '펼치기' : '작은 창으로 접기', () => {
     draft = 'chat';
     popOpen = false;
     quick.collapse(!compact);
   });
-  if (compact) head.append(avatar(v, 'qc-avatar'), who, el('span', 'qc-gap'), fold, icon('⤢', 'rauha 큰 창', () => quick.openMain(c.replyTo)), icon('✕', '닫기', () => quick.hide()));
-  else head.append(avatar(v, 'qc-avatar'), who, el('span', 'qc-gap'), pick, fold, icon('⤢', 'rauha 큰 창', () => quick.openMain(c.replyTo)), pinButton(v.pinned === true), icon('⋯', '메뉴', () => quick.menu()), icon('✕', '닫기 (Esc)', () => quick.hide()));
+  if (compact) head.append(avatar(v, 'qc-avatar'), who, el('span', 'qc-gap'), fold, icon('expand', 'rauha 큰 창', () => quick.openMain(c.replyTo)), icon('close', '닫기', () => quick.hide()));
+  else head.append(avatar(v, 'qc-avatar'), who, el('span', 'qc-gap'), pick, fold, icon('expand', 'rauha 큰 창', () => quick.openMain(c.replyTo)), pinButton(v.pinned === true), icon('more', '메뉴', () => quick.menu()), icon('close', '닫기 (Esc)', () => quick.hide()));
   const parts: HTMLElement[] = [head];
   if (popOpen && !compact) {
     const pop = el('div', 'qc-pop');
@@ -158,19 +162,27 @@ function paintChat(v: QuickView): void {
   parts.push(msgs);
   if (v.notice !== null) parts.push(el('div', 'quick-notice qc-notice', v.notice));
   const chips = el('div', 'qc-chips');
-  const chip = (label: string, on: boolean, go: () => void) => btn(label, on ? 'qc-chip on' : 'qc-chip', go);
+  const chip = (name: Glyph, label: string, on: boolean, go: () => void) => {
+    const b = btn(label, on ? 'qc-chip on' : 'qc-chip', go);
+    b.prepend(glyph(name));
+    return b;
+  };
   const toggle = (kind: 'todo' | 'memo') => () => {
     draft = draft === kind ? 'chat' : kind;
     paint();
     input.focus();
   };
-  chips.append(chip('＋ 할 일', draft === 'todo', toggle('todo')), chip('✎ 메모', draft === 'memo', toggle('memo')), chip('↗ 탭 · Docker', false, () => quick.menu()));
+  chips.append(chip('plus', '할 일', draft === 'todo', toggle('todo')), chip('pencil', '메모', draft === 'memo', toggle('memo')), chip('external', '탭 · Docker', false, () => quick.menu()));
   const box = el('div', 'qc-cmp');
   input.placeholder = draft === 'chat' ? `${name}에게 말하기…` : DRAFT_HINT[draft];
   input.rows = compact ? 1 : draft === 'memo' ? 3 : 2;
   const row = el('div', 'qc-row');
-  const target = draft === 'chat' ? (c.session === null ? '→ Main' : '→ 이 세션') : draft === 'todo' ? '→ 할 일' : '→ 메모';
-  row.append(el('span', 'qc-target', target), el('span', 'qc-gap'), el('span', 'qc-hint', 'Enter 보내기'), btn('↑', 'qc-send', send));
+  const target = draft === 'chat' ? (c.session === null ? 'Main' : '이 세션') : draft === 'todo' ? '할 일' : '메모';
+  const targetLabel = el('span', 'qc-target', target);
+  targetLabel.prepend(glyph('arrowRight'));
+  const sendButton = btn('', 'qc-send', send);
+  sendButton.append(glyph('send'));
+  row.append(targetLabel, el('span', 'qc-gap'), el('span', 'qc-hint', 'Enter 보내기'), sendButton);
   box.append(input, row);
   if (!compact) parts.push(chips);
   parts.push(box);

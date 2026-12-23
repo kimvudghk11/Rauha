@@ -1,5 +1,17 @@
 # 변경 이력
 
+## 2026-12-23 v0.3.50 배포
+
+- 이번 버전: 바탕화면 델피 옆 작은 대화창의 `/명령` 처리와 아이콘 통일(바로 아래 두 항목). 버전만 올림(`packages/desktop/package.json` 0.3.49 → 0.3.50). README 내려받기 링크·파일 이름을 v0.3.50 으로 고쳤다(용량은 v0.3.49 기준, 빌드 뒤 확인 필요).
+
+## 2026-12-23 델피 작은 대화창의 /명령과 아이콘 통일
+
+- 무엇이 문제였나: 바탕화면 델피 옆 작은 대화창(`quick`)은 `/promote` 같은 글도 `/`를 가로채지 않고 그대로 팀에 보냈다(`QUICK_IPC.say`·`followUp`이 `submitJob`·`followUp`으로 바로 감). rauha 큰 창은 `intercept`로 처리하고 있었다. 또 이 창은 📌 ⤢ ✕ ⋯ ＋ ✎ ↗ ↑ ▾ 같은 글자·이모지를 아이콘으로 써서 rauha 창의 선 아이콘과 달랐다.
+- 무엇을: `main/pet/quick-command.ts` `quickInput` — `/이름`은 Claude Code 명령 파일(작업 폴더 `.claude/commands` → `~/.claude/commands`)로 펼쳐 보내고, 없거나 앱 명령(`/clear` 등)이면 팀에 보내지 않고 작은 창에 안내한다. `//`로 시작하면 한 칸 떼고 글 그대로 보낸다. 파일 찾기는 `main.ts`의 `expandFromDisk`로 빼서 큰 창 IPC(`CLAUDE_COMMAND_IPC`)와 같이 쓴다. 아이콘은 `renderer/quick-icons.ts`(24×24 선 아이콘, `dom.icon`)로 바꿨다.
+- 시험: `quick-command.spec.ts` 4개. 전체 `yarn vitest run` 6752개 통과(16개 건너뜀), `yarn typecheck`·`yarn build` 통과.
+- 미검증: 작은 창에서 실제로 `/명령`을 쳐 보는 것과 아이콘이 화면에서 어떻게 보이는지는 확인하지 못했다. 작은 창에서 `/clear`·`/help` 같은 앱 명령은 안내만 한다(큰 창에서만 됨). "에디터 UI"가 어느 화면인지는 모른다.
+- AI 정정: 처음에 rauha 큰 창 코드가 없다고 오래된 로컬 브랜치를 보고 `/명령` 처리를 새로 만들었다. 실제 `origin/main`에는 이미 있었고(명령어 탭), 문제는 작은 대화창이었다. 그 로컬 작업(`feat/desktop-slash-commands`)은 쓰지 않았다.
+
 ## 2026-12-21 UI 대격변 B안 목업 문서 추가
 
 - 왜: 다음 큰 UI 개편의 방향(웹뷰 우선 A안 vs 데스크톱을 웹처럼 단순하게 가져가는 B안)을 정하려고 만든 목업을 남긴다. B안(인스타 감성 + Agents·Lists 유지)으로 마음이 기울었다.

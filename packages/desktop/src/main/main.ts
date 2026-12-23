@@ -131,6 +131,7 @@ import { summarizeRequest } from '../shared/approval-summary.js';
 import { TodoStore } from './data/todo-store.js';
 import { MemoService } from './data/memo-service.js';
 import { QuickPanel } from './pet/quick-panel.js';
+import { quickInput } from './pet/quick-command.js';
 import { isQuickChannel, QUICK_IPC, quickAvatar, quickChat, quickJob, type QuickMode, type QuickView } from '../shared/quick-panel.js';
 import { ACTION_LABEL, PET_TABS, petDockerMenu, type ContainerAction, type PetDocker } from '../shared/pet-tools.js';
 import type { DockerService } from './docker/docker-service.js';
@@ -1389,16 +1390,7 @@ void app.whenReady().then(async () => {
   });
   ipcMain.handle(IPC.commandsGet, () => commandStore.load());
   // Claude Code 에 등록한 명령: 작업 폴더 .claude/commands → ~/.claude/commands(링크도 따라간다) 순으로 찾는다
-  ipcMain.handle(CLAUDE_COMMAND_IPC, (_e, name: unknown, args: unknown) => {
-    if (typeof name !== 'string' || typeof args !== 'string') return null;
-    const rel = claudeCommandPath(name);
-    if (rel === null) return null;
-    for (const dir of [join(currentWorkDir(), '.claude', 'commands'), join(home, '.claude', 'commands')]) {
-      const body = readSmallText(join(dir, rel));
-      if (body !== null) return expandClaudeCommand(body, args.slice(0, 20_000));
-    }
-    return null;
-  });
+  ipcMain.handle(CLAUDE_COMMAND_IPC, (_e, name: unknown, args: unknown) => (typeof name !== 'string' || typeof args !== 'string' ? null : expandFromDisk(name, args)));
   ipcMain.handle(NOTEBOOK_IPC.get, () => notebookService.get());
   ipcMain.handle(NOTEBOOK_IPC.forget, async (_e, id: unknown) => {
     if (typeof id === 'string') await notebookService.forget(id).catch(() => undefined);
@@ -2260,6 +2252,16 @@ function openQuick(mode: QuickMode, anchor: { x: number; y: number; width: numbe
   return true;
 }
 
+function expandFromDisk(name: string, args: string): string | null {
+  const rel = claudeCommandPath(name);
+  if (rel === null) return null;
+  for (const dir of [join(currentWorkDir(), '.claude', 'commands'), join(home, '.claude', 'commands')]) {
+    const body = readSmallText(join(dir, rel));
+    if (body !== null) return expandClaudeCommand(body, args.slice(0, 20_000));
+  }
+  return null;
+}
+
 function quickSay(text: string): void {
   quickNotice = text;
   quickPanel?.update(quickNow());
@@ -2269,7 +2271,11 @@ function registerQuickIpc(): void {
   ipcMain.on(QUICK_IPC.answer, (_e, id: unknown, kind: unknown) => {
     if (typeof id === 'string' && (kind === 'once' || kind === 'deny')) approvals.answer(id, answerFor({ kind }));
   });
-  ipcMain.on(QUICK_IPC.followUp, (_e, jobId: unknown, text: unknown) => quickSay(followUpFn?.(jobId, text, true) == null ? '보내지 못했어요. rauha 에서 이어 주세요.' : '보냈어요.'));
+  ipcMain.on(QUICK_IPC.followUp, (_e, jobId: unknown, text: unknown) => {
+    const input = typeof text === 'string' ? quickInput(text, expandFromDisk) : null;
+    if (input?.kind === 'notice') return quickSay(input.text);
+    quickSay(followUpFn?.(jobId, input?.text ?? text, true) == null ? '보내지 못했어요. rauha 에서 이어 주세요.' : '보냈어요.');
+  });
   ipcMain.on(QUICK_IPC.add, (_e, kind: unknown, text: unknown) => {
     if (typeof text !== 'string') return;
     const done = kind === 'memo'
@@ -2284,8 +2290,10 @@ function registerQuickIpc(): void {
   ipcMain.on(QUICK_IPC.hide, () => quickPanel?.hide());
   ipcMain.on(QUICK_IPC.say, (_e, text: unknown) => {
     if (typeof text !== 'string' || text.trim() === '') return;
+    const input = quickInput(text, expandFromDisk);
+    if (input.kind === 'notice') return quickSay(input.text);
     const to = quickNow().chat.replyTo;
-    const sent = to === null ? submitJob(text) : followUpFn?.(to, text, true);
+    const sent = to === null ? submitJob(input.text) : followUpFn?.(to, input.text, true);
     if (sent == null) quickSay('보내지 못했어요. rauha 에서 폴더를 먼저 골라 주세요.');
   });
   ipcMain.on(QUICK_IPC.session, (_e, id: unknown) => {
